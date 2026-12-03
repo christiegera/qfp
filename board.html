@@ -55,6 +55,7 @@
   @keyframes annscroll{from{transform:translateY(0);}to{transform:translateY(calc(-1 * var(--dist)));}}
   .q.ann .annlist.scrolling{-webkit-mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent);mask-image:linear-gradient(transparent,#000 7%,#000 93%,transparent);}
   .ann li{background:var(--p);border-radius:.6em;padding:.55em .8em;font-weight:600;line-height:1.3;}
+  .ann li,.annfeat .annmsg{white-space:pre-line;}
   /* Announcements with a QR code: pinned at the top (a moving code is hard to scan), the rest scroll below */
   #annBody{display:flex;flex-direction:column;gap:.6em;}
   .annlist{flex:1 1 auto;min-height:0;overflow:hidden;}
