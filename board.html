@@ -441,7 +441,7 @@
   };
   function setupAnnScroll(){
     var b=document.getElementById('annBody'), box=b.querySelector('.annlist'), ul=box&&box.querySelector('ul');
-    var fs=window.innerHeight*0.028; b.style.fontSize=fs+'px';
+    var fs=window.innerHeight*0.024; b.style.fontSize=fs+'px';
     var feats=b.querySelectorAll('.annfeat');
     for(var k=0;k<feats.length;k++) feats[k].style.fontSize='';
     var room=function(){ var used=0; for(var j=0;j<feats.length;j++) used+=feats[j].offsetHeight; return b.clientHeight-used-(ul?fs*2.2:0); };
