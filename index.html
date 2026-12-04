@@ -277,7 +277,8 @@ gtag('config', 'AW-18452193951');
   </style>
 </head>
 <body>
-<!-- Closure announcement: shows automatically 14 days before any date on the "Closures" tab -->
+<!-- Closure announcement: shows automatically 14 days before any date on the "Closures" tab.
+     Preview any day by adding ?preview=YYYY-MM-DD to the page address. -->
 <style>
   .closure-banner{display:none;background:#C75B39;color:#fff;font-size:15px;line-height:1.45;}
   .closure-banner.show{display:block;animation:fadeUp .4s ease-out;}
@@ -287,6 +288,8 @@ gtag('config', 'AW-18452193951');
   .closure-banner-close{position:absolute;right:12px;top:50%;transform:translateY(-50%);background:rgba(255,255,255,.18);border:0;color:#fff;
     width:30px;height:30px;border-radius:50%;font-size:18px;line-height:1;cursor:pointer;}
   .closure-banner-close:hover{background:rgba(255,255,255,.32);}
+  .closure-preview-tag{display:inline-block;background:#1f2937;color:#fff;font-size:11px;font-weight:700;letter-spacing:.5px;
+    text-transform:uppercase;padding:2px 8px;border-radius:999px;margin-right:8px;vertical-align:1px;}
   @media (max-width:600px){ .closure-banner{font-size:14px;} .closure-banner-inner{padding:10px 48px 10px 14px;text-align:left;} }
 </style>
 <div class="closure-banner" id="closureBanner" role="status">
@@ -300,6 +303,14 @@ gtag('config', 'AW-18452193951');
 (function(){
   var URL = 'https://docs.google.com/spreadsheets/d/1q1S4UHYOxME7j8E0EQmKNHh_P3ldmvk3YfeAqlLmGug/gviz/tq?tqx=out:csv&sheet=Closures';
   var DAYS_AHEAD = 14;   // start announcing this many days before a closure
+
+  // ?preview=2026-12-17 makes the page act as if it's that date (for testing only)
+  var preview = (location.search.match(/[?&]preview=(\d{4})-(\d{1,2})-(\d{1,2})/) || null);
+  function startOfToday(){
+    if(preview) return new Date(+preview[1], +preview[2]-1, +preview[3]);
+    var t = new Date(); t.setHours(0,0,0,0); return t;
+  }
+  window.qfpToday = startOfToday;   // the Hours card can use this too
 
   function parseCSV(t){
     var rows=[], row=[], cur='', q=false;
@@ -320,7 +331,7 @@ gtag('config', 'AW-18452193951');
   fetch(URL).then(function(r){ return r.ok ? r.text() : ''; }).then(function(text){
     var rows = parseCSV(text);
     if(!rows.length || (rows[0][0]||'').trim().toLowerCase() !== 'date') return;
-    var today = new Date(); today.setHours(0,0,0,0);
+    var today = startOfToday();
     var cutoff = new Date(today); cutoff.setDate(today.getDate()+DAYS_AHEAD);
     var soon = [];
     rows.slice(1).forEach(function(r){
@@ -331,9 +342,9 @@ gtag('config', 'AW-18452193951');
     if(!soon.length) return;
     soon.sort(function(a,b){ return a.d - b.d; });
 
-    // Once someone closes the banner, keep it hidden until a different closure comes up
+    // Once someone closes the banner, keep it hidden until a different closure comes up (not in preview)
     var key = 'qfpClosureSeen:' + soon.map(function(x){ return x.d.toDateString(); }).join('|');
-    try { if(localStorage.getItem(key)) return; } catch(e){}
+    if(!preview){ try { if(localStorage.getItem(key)) return; } catch(e){} }
 
     var parts = soon.map(function(x){
       var diff = Math.round((x.d - today)/86400000);
@@ -341,13 +352,15 @@ gtag('config', 'AW-18452193951');
                : x.d.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
       return '<strong>' + esc(when) + '</strong>' + (x.name ? ' (' + esc(x.name) + ')' : '');
     });
+    var tag = preview ? '<span class="closure-preview-tag">Preview: '
+            + today.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}) + '</span>' : '';
     document.getElementById('closureBannerText').innerHTML =
-      '&#x1F4C5; The pantry will be closed ' + joinList(parts) + '.';
+      tag + '&#x1F4C5; The pantry will be closed ' + joinList(parts) + '.';
     document.getElementById('closureBanner').classList.add('show');
 
     document.getElementById('closureBannerClose').addEventListener('click', function(){
       document.getElementById('closureBanner').classList.remove('show');
-      try { localStorage.setItem(key, '1'); } catch(e){}
+      if(!preview){ try { localStorage.setItem(key, '1'); } catch(e){} }
     });
   }).catch(function(){});
 })();
