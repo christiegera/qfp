@@ -591,7 +591,7 @@ gtag('config', 'AW-18452193951');
     fetch(URL).then(function(r){ return r.ok ? r.text() : ''; }).then(function(text){
       var rows = parseCSV(text);
       if(!rows.length || (rows[0][0]||'').trim().toLowerCase() !== 'date') return;   // tab missing: leave the section hidden
-      var today = new Date(); today.setHours(0,0,0,0);
+      var today = window.qfpToday ? window.qfpToday() : (function(){ var t=new Date(); t.setHours(0,0,0,0); return t; })();
       var list = [];
       rows.slice(1).forEach(function(r){
         var d = new Date((r[0]||'').trim());
