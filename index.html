@@ -443,7 +443,7 @@ gtag('config', 'AW-18452193951');
 </div>
 
   <div class="info-row">
-    <div class="info-card">
+    <div class="info-card" id="hours">
       <div class="section-label">Hours</div>
       <div class="hours-grid">
         <div class="hour-row"><span class="hour-day">Monday</span><span class="hour-time">10:00 AM – 1:00 PM</span></div>
@@ -453,8 +453,15 @@ gtag('config', 'AW-18452193951');
         <div class="hour-row"><span class="hour-day">Friday</span><span class="hour-time">10:00 AM – 1:00 PM</span></div>
         <div class="hour-row"><span class="hour-day">Sat – Sun</span><span class="hour-closed">Closed</span></div>
       </div>
+
+      <!-- Upcoming closures: filled in live from the "Closures" tab of the volunteer spreadsheet -->
+      <div id="qfpClosures" style="display:none; margin-top: 28px;">
+        <div class="section-label">Upcoming Closures</div>
+        <div class="hours-grid" id="qfpClosureList"></div>
+      </div>
+
       <div class="callout" style="margin-top: 20px">
-        <strong>Closures:</strong> We follow the Quakertown School District for weather closings. Closed on major holidays (New Year's, Good Friday, Memorial Day, July 4th, Labor Day, Thanksgiving, Christmas, New Year's Eve). Check our Facebook for closure notices.
+        <strong>Closures:</strong> We follow the Quakertown School District for weather closings. Closed on major holidays (New Year's, Good Friday, Memorial Day, July 4th, Labor Day, Thanksgiving, Christmas Eve, Christmas, New Year's Eve). Check our <a href="https://www.facebook.com/quakertownfoodpantry" style="color: var(--moss); font-weight: 600;">Facebook</a> for closure notices.
       </div>
     </div>
     <div class="info-card">
@@ -472,6 +479,49 @@ gtag('config', 'AW-18452193951');
 </div>
     </div>
   </div>
+
+  <script>
+  (function(){
+    var URL = 'https://docs.google.com/spreadsheets/d/1q1S4UHYOxME7j8E0EQmKNHh_P3ldmvk3YfeAqlLmGug/gviz/tq?tqx=out:csv&sheet=Closures';
+    var SHOW = 4;   // how many upcoming closures to list
+
+    function parseCSV(t){
+      var rows=[], row=[], cur='', q=false;
+      for(var i=0;i<t.length;i++){
+        var c=t[i];
+        if(q){ if(c==='"'){ if(t[i+1]==='"'){cur+='"';i++;} else q=false; } else cur+=c; }
+        else if(c==='"') q=true;
+        else if(c===','){ row.push(cur); cur=''; }
+        else if(c==='\n'||c==='\r'){ if(c==='\r'&&t[i+1]==='\n')i++; row.push(cur); rows.push(row); row=[]; cur=''; }
+        else cur+=c;
+      }
+      if(cur!==''||row.length){ row.push(cur); rows.push(row); }
+      return rows;
+    }
+    function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+    fetch(URL).then(function(r){ return r.ok ? r.text() : ''; }).then(function(text){
+      var rows = parseCSV(text);
+      if(!rows.length || (rows[0][0]||'').trim().toLowerCase() !== 'date') return;   // tab missing: leave the section hidden
+      var today = new Date(); today.setHours(0,0,0,0);
+      var list = [];
+      rows.slice(1).forEach(function(r){
+        var d = new Date((r[0]||'').trim());
+        if(isNaN(d) || d < today || d.getDay()===0 || d.getDay()===6) return;   // skip past dates and weekends
+        list.push({ d:d, name:(r[1]||'').trim() || 'Closed' });
+      });
+      if(!list.length) return;
+      list.sort(function(a,b){ return a.d - b.d; });
+      var html = '';
+      list.slice(0,SHOW).forEach(function(x){
+        html += '<div class="hour-row"><span class="hour-day">' + x.d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})
+              + '</span><span class="hour-closed">' + esc(x.name) + '</span></div>';
+      });
+      document.getElementById('qfpClosureList').innerHTML = html;
+      document.getElementById('qfpClosures').style.display = '';
+    }).catch(function(){});
+  })();
+  </script>
 
     <!-- BOARD OF DIRECTORS -->
   <div class="content-card">
