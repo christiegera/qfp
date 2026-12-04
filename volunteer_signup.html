@@ -56,6 +56,7 @@
   .dot.sel{background:var(--orange);}
   .dot.full{background:#e5e7eb;}
   .dot.grp{background:#aab0ba;}
+  .dot.closed{background:#fecaca;}
 
   .weekhead{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin-bottom:4px;}
   .weekhead div{text-align:center;font-size:.72em;font-weight:700;text-transform:uppercase;letter-spacing:.5px;color:var(--ink-soft);}
@@ -66,6 +67,9 @@
   .chead .daynum,.chead .time{margin-bottom:0;}
   .cell.blank{background:transparent;border:none;}
   .cell.weekend{background:#fafafa;border-style:dashed;opacity:.5;}
+  .cell.closed{background:#fef2f2;border-color:#fecaca;}
+  .closedlbl{font-size:.7em;font-weight:700;color:#b91c1c;text-transform:uppercase;letter-spacing:.4px;margin-top:4px;}
+  .closedwhy{font-size:.68em;color:#7f1d1d;}
   .daynum{font-size:1.05em;font-weight:700;color:var(--ink);margin-bottom:3px;}
   .celldate{display:none;font-weight:700;color:var(--ink);font-size:1.05em;margin-bottom:3px;}
   .cell.shift{cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s;}
@@ -230,6 +234,7 @@
         <span><i class="dot sel"></i> Selected</span>
         <span><i class="dot full"></i> Full</span>
         <span><i class="dot grp"></i> Group day</span>
+        <span><i class="dot closed"></i> Closed</span>
       </div>
 
       <div class="weekhead">
@@ -329,6 +334,12 @@
   var SPREADSHEET_ID = '1q1S4UHYOxME7j8E0EQmKNHh_P3ldmvk3YfeAqlLmGug';
   var SUPERVISORS_GID = '502386465';
   var SIGNUPS_GID = '1435555973';
+  var CLOSURES_SHEET = 'Closures';   // name of the tab listing closed dates (column A = date, column B = holiday)
+  // Always closed, even if the Closures tab is missing. Add more on the Closures tab, not here.
+  var DEFAULT_CLOSURES = {
+    '2026-12-24':"Christmas Eve", '2026-12-25':"Christmas",
+    '2026-12-31':"New Year's Eve", '2027-01-01':"New Year's Day"
+  };
   var FORM_ACTION = 'https://docs.google.com/forms/d/e/1FAIpQLSe1bebeMjCP6pak7I2EJlCQ7fbFJ6DDCYrsj8xxI9JzW2L7Lg/formResponse';
   var E = { first:'entry.871319408', last:'entry.1622497140', email:'entry.1333360871', phone:'entry.747210424', date:'entry.579980168' };
   var MAX_SLOTS = 5;
@@ -339,7 +350,7 @@
   var CE = { first:'entry.1622622794', last:'entry.1525182418', email:'entry.1096350806', phone:'entry.1674683080', date:'entry.989245482', reason:'entry.2072131143' };
   var STAFF_CODE = '3724';   // staff code (same as the other portal pages)
 
-  var supervisorsData = [], signupsData = [], shiftsByKey = {}, months = [], monthIdx = 0;
+  var supervisorsData = [], signupsData = [], shiftsByKey = {}, months = [], monthIdx = 0, closures = {};
   var selected = {};
   var staffUnlocked = false;
 
@@ -349,18 +360,39 @@
   var overlay = document.getElementById('overlay');
 
   function csvUrl(gid){ return 'https://docs.google.com/spreadsheets/d/'+SPREADSHEET_ID+'/export?format=csv&gid='+gid; }
+  function sheetCsvUrl(name){ return 'https://docs.google.com/spreadsheets/d/'+SPREADSHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(name); }
 
   function loadData(){
+    var closuresReq = fetch(sheetCsvUrl(CLOSURES_SHEET))
+      .then(function(r){ return r.ok ? r.text() : ''; })
+      .catch(function(){ return ''; });
     Promise.all([
       fetch(csvUrl(SUPERVISORS_GID)).then(function(r){ if(!r.ok) throw 0; return r.text(); }),
-      fetch(csvUrl(SIGNUPS_GID)).then(function(r){ if(!r.ok) throw 0; return r.text(); })
+      fetch(csvUrl(SIGNUPS_GID)).then(function(r){ if(!r.ok) throw 0; return r.text(); }),
+      closuresReq
     ]).then(function(res){
       supervisorsData = parseCSV(res[0]);
       signupsData = parseCSV(res[1]);
+      loadClosures(res[2]);
       init();
     }).catch(function(){
+      loadClosures('');
       useSample();
       init();
+    });
+  }
+
+  // Closed dates = the built-in list plus anything on the Closures tab.
+  // The tab is only used if its first column header is "Date", so a missing tab can't be mistaken for another one.
+  function loadClosures(text){
+    closures = {};
+    Object.keys(DEFAULT_CLOSURES).forEach(function(k){ closures[k] = DEFAULT_CLOSURES[k]; });
+    if(!text) return;
+    var rows = parseCSV(text);
+    if(!rows.length || (rows[0][0]||'').trim().toLowerCase() !== 'date') return;
+    rows.slice(1).forEach(function(r){
+      var d = toLocalDate(r[0]); if(isNaN(d)) return;
+      closures[keyOf(d)] = (r[1]||'').trim() || 'Closed';
     });
   }
 
@@ -413,7 +445,7 @@
       var wd=d.getDay(); if(wd===0||wd===6) continue;
       var c=new Date(d), dn=dayName(c), wk=weekNum(c);
       shiftsByKey[keyOf(c)]={ key:keyOf(c), date:new Date(c), day:dn, time:shiftTime(dn),
-        supervisor:findSupervisor(dn,wk), group:groupName(dn,wk), volunteers:[], rows:[] };
+        supervisor:findSupervisor(dn,wk), group:groupName(dn,wk), closed:closures[keyOf(c)]||false, volunteers:[], rows:[] };
     }
     for(var i=1;i<signupsData.length;i++){
       var row=signupsData[i]; if(!row[5]) continue;
@@ -450,6 +482,12 @@
       var d=new Date(mo.y,mo.m,dd), wd=d.getDay(), k=keyOf(d), shift=shiftsByKey[k];
       if(wd===0||wd===6){ html+='<div class="cell weekend"><div class="daynum">'+dd+'</div></div>'; continue; }
       if(!shift){ html+='<div class="cell"><div class="daynum" style="color:#cbd5e1">'+dd+'</div></div>'; continue; }
+      if(shift.closed){
+        // Pantry closed (holiday): shown but can't be picked
+        html+='<div class="cell closed"><div class="daynum">'+dd+'</div>'
+            +'<div class="closedlbl">Pantry closed</div><div class="closedwhy">'+esc(shift.closed)+'</div></div>';
+        continue;
+      }
       if(d<today){
         // Past day: read-only, but keep the names so people can see who was on
         html+='<div class="cell past"><div class="chead"><div class="daynum">'+dd+'</div>';
