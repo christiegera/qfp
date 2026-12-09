@@ -377,7 +377,7 @@
     return out;
   }
   function packersOn(d){
-    var wd=d.getDay(), word=wd===0?'sunday':(wd===1?'monday':(wd===4?'thursday':''));
+    var wd=d.getDay(), word=DAYS[wd].toLowerCase();
     if(!word) return null;
     var wk=weekNum(d).toLowerCase();
     var hit=null, packers=[], backups=[];
@@ -388,7 +388,7 @@
       if((r[2]||'').trim()) packers.push((r[2]||'').trim());
       if((r[5]||'').trim()) backups.push((r[5]||'').trim()); }
     if(hit){ hit.packer=packers.join(' & '); hit.backup=backups.join(' & '); return hit; }
-    return { label:DAYS[wd], packer:'', backup:'' };
+    return null;
   }
   // First day from today (up to 7 days out) that passes the test.
   function nextDay(test){ for(var n=0;n<8;n++){ var d=addDays(nowNY(),n); if(test(d)) return d; } return addDays(nowNY(),0); }
@@ -510,16 +510,15 @@
       : '<div class="empty">No pickups scheduled.</div>';
   }
   function renderBag(){
-    var d=nextDay(function(x){ var w=x.getDay(); return w===0||w===1||w===4; });
-    var p=packersOn(d)||{label:'',packer:'',backup:''};
+    var d=null, p=null;
+    for(var i=0;i<35;i++){ var candidate=addDays(nowNY(),i); var slot=packersOn(candidate); if(slot){ d=candidate; p=slot; break; } }
+    if(!p){ document.getElementById('bagWhen').textContent=''; document.getElementById('bagBody').innerHTML='<span class="empty">No packing scheduled</span>'; return; }
     document.getElementById('bagWhen').textContent=whenLabel(d)+(p.label&&p.label.indexOf(' ')>-1?' '+p.label.split(' ').slice(1).join(' ').toLowerCase():'');
     var h='<div class="pk">';
     h+='<div class="row"><span class="lbl">Packer</span><span class="who">'+(p.packer?esc(shortName(p.packer)):'<span class="empty">Open</span>')+'</span></div>';
     if(p.backup) h+='<div class="row"><span class="lbl">Backup</span><span class="who">'+esc(shortName(p.backup))+'</span></div>';
     // Then the next packing day
-    var seen=keyOf(d);
-    for(var n=0;n<8;n++){ var x=addDays(nowNY(),n); if(keyOf(x)===seen) continue;
-      var w=x.getDay(); if(!(w===0||w===1||w===4)||x<d) continue;
+    for(var n=1;n<=35;n++){ var x=addDays(d,n);
       var q=packersOn(x);
       if(q){ h+='<div class="row" style="margin-top:.4em"><span class="lbl">Next · '+esc(DAYS[x.getDay()].slice(0,3))+'</span><span class="who">'+(q.packer?esc(shortName(q.packer)):'<span class="empty">Open</span>')+'</span></div>'; break; } }
     document.getElementById('bagBody').innerHTML=h+'</div>';
@@ -730,8 +729,8 @@
 
   function fullBag(){
     return calendar(function(d){
-      var w=d.getDay(); if(!(w===0||w===1||w===4)) return '';
-      var p=packersOn(d)||{}, lbl=p.label&&p.label.indexOf(' ')>-1?p.label.split(' ').slice(1).join(' '):'';
+      var p=packersOn(d); if(!p) return '';
+      var lbl=p.label&&p.label.indexOf(' ')>-1?p.label.split(' ').slice(1).join(' '):'';
       return (lbl?'<div class="tm">'+esc(lbl)+'</div>':'')+'<div class="ln"><b>'+who(p.packer)+'</b></div>'+
              (p.backup?'<div class="ln"><small>Backup: '+esc(shortName(p.backup))+'</small></div>':'');
     }, 'Last week, this week, and the next 3 weeks. Today is highlighted; grayed days have already happened.');
@@ -879,3 +878,4 @@
 </script>
 </body>
 </html>
+
