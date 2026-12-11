@@ -199,8 +199,13 @@
   .annnone{color:var(--warm-gray);font-style:italic;}
   .banner{position:fixed;bottom:.6vh;right:1vw;font-size:1.4vh;color:#8a4a12;background:var(--orange-pale);padding:.3vh .7vw;border-radius:100px;display:none;}
 </style>
+  <link rel="stylesheet" href="qfp-access.css">
+  <script src="qfp-config.js"></script>
+  <script src="qfp-access.js"></script>
 </head>
 <body>
+<section id="qfp-gate" aria-label="Pantry access"></section>
+<div id="qfp-protected" qfp-protected hidden style="display:contents">
   <div class="top">
     <img src="qfp_trans.png" alt="" onerror="this.style.display='none'">
     <div>
@@ -263,15 +268,15 @@
     <div class="stap">Tap anywhere to wake the board</div>
   </div>
 
+</div>
 <script>
-(function(){
+QFP.gate('board', function(){
   'use strict';
   // Always use East Coast time, no matter what time zone the computer is set to
   var TIME_ZONE='America/New_York';
   function nowNY(){ var d=new Date(); try{ return new Date(d.toLocaleString('en-US',{timeZone:TIME_ZONE})); }catch(e){ return d; } }
 
   /* ===== CONFIG ===== */
-  var SPREADSHEET_ID = '1q1S4UHYOxME7j8E0EQmKNHh_P3ldmvk3YfeAqlLmGug';
   var SUPERVISORS_GID = '502386465';
   var SIGNUPS_GID = '1435555973';
   var BAGPACKERS_GID = '1531693386';
@@ -328,7 +333,6 @@
   var DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
   var sup=[], sign=[], bag=[], gah=[], ann=[], menu=[], drives=[], preview=false;
 
-  function csvUrl(gid){ return 'https://docs.google.com/spreadsheets/d/'+SPREADSHEET_ID+'/export?format=csv&gid='+gid+'&t='+Date.now(); }
   function pad(n){ return String(n).padStart(2,'0'); }
   function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function keyOf(d){ return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()); }
@@ -644,7 +648,7 @@
   }
 
   /* ===== load ===== */
-  function get(gid){ return fetch(csvUrl(gid)).then(function(r){ if(!r.ok) throw 0; return r.text(); }); }
+  function get(gid){ return QFP.csv('board',gid); }
   function opt(gid){ if(!gid||gid.indexOf('PASTE')>-1) return Promise.resolve(''); return get(gid).catch(function(){ return ''; }); }
   function load(){
     var menuReq = (!MENU_SHEET_ID||MENU_SHEET_ID.indexOf('PASTE')>-1) ? Promise.resolve('')
@@ -664,7 +668,14 @@
         // If the Drives tab is missing, Google can hand back another tab instead; only use it if it has a Group column.
         if(!(drives[0]||[]).some(function(x){ return /group|who|org/i.test(String(x)); })) drives=[];
         renderAll();
-      }).catch(function(){ if(!sup.length){ useSample(); } renderAll(); });
+      }).catch(function(){
+        sup=[]; sign=[]; bag=[]; gah=[];
+        document.getElementById('qfp-protected').hidden=true;
+        var panel=document.getElementById('qfp-gate');
+        panel.hidden=false;
+        panel.textContent='The smart board could not refresh. Reload to try again.';
+        QFP.controls(panel,'board',false);
+      });
   }
 
   function useSample(){
@@ -856,7 +867,8 @@
   setInterval(pixelShift,SHIFT_EVERY_MIN*60000);
 
   tick(); setInterval(tick,1000);
-  load(); setInterval(load,REFRESH_MIN*60000);
+  if (QFP.preview) { useSample(); renderAll(); }
+  else { load(); setInterval(load,REFRESH_MIN*60000); }
   window.addEventListener('resize',renderAll);
   // Start fresh each morning
   var startKey=keyOf(nowNY());
@@ -874,7 +886,7 @@
       .then(function(r){ if(r.ok) location.reload(); })
       .catch(function(){});
   }
-})();
+});
 </script>
 </body>
 </html>

@@ -172,8 +172,13 @@
     .shiftcard .clock{margin-left:0;}
   }
 </style>
+  <link rel="stylesheet" href="qfp-access.css">
+  <script src="qfp-config.js"></script>
+  <script src="qfp-access.js"></script>
 </head>
 <body>
+<section id="qfp-gate" aria-label="Pantry access"></section>
+<div id="qfp-protected" qfp-protected hidden style="display:contents">
 <nav class="sitenav">
   <a class="brand" href="portal.html">&#x1F955; Volunteer Portal</a>
   <div class="links">
@@ -333,12 +338,12 @@
   </div>
 </div>
 
+</div>
 <script>
-(function(){
+QFP.gate('attendance', function(){
   'use strict';
 
   /* ===== CONFIG ===== */
-  var SPREADSHEET_ID = '1q1S4UHYOxME7j8E0EQmKNHh_P3ldmvk3YfeAqlLmGug';
   var SUPERVISORS_GID = '502386465';
   var SIGNUPS_GID = '1435555973';
   // Master "Volunteers" tab (columns: First | Last | Email | Phone). Paste its gid
@@ -356,7 +361,6 @@
                       ['GAH Helper Schedule','GAH helper','gah'] ];
 
   // Check-In Google Form — responses land in the Check-Ins tab of your sheet.
-  var CHECKIN_FORM_ACTION = 'https://docs.google.com/forms/d/e/1FAIpQLSfMDFZU7ksSAXJ3LWV93qRVRfxXLEPBOURHxCuVVXofjVkyCg/formResponse';
   var CK = { first:'entry.164624243', last:'entry.998393206', email:'entry.1969595392',
              phone:'entry.1477145411', date:'entry.699347849', how:'entry.1207670877',
              action:'entry.1229588030',     // In / Out
@@ -367,12 +371,14 @@
   // sheet URL so sign-ins from any device / after a refresh show up for sign-out.
   var CHECKINS_GID = '3407479';
 
-  var PREVIEW = false;  // live: loads your real schedule from the sheet. Set true to demo with dummy data.
+  var PREVIEW = QFP.preview || new URLSearchParams(location.search).has('testdate');
+  var attendanceReady = false;
 
   var supervisorsData=[], signupsData=[], volunteersData=[], bagPackersData=[], gahData=[], helperData=[], checkedIn={}, newCounter=0, directory=[];
-  var now0=new Date();
+  function pantryNow(){ return new Date(new Date().toLocaleString('en-US', {timeZone:'America/New_York'})); }
+  var now0=pantryNow();
   // Testing: add ?testdate=2026-11-16 to the address to see that day's schedule.
-  // A red banner shows while it's on; sign-ins are recorded with that date so they're easy to find and delete.
+  // The test date uses isolated, read-only sample data.
   var TEST_DATE=(location.search.match(/[?&]testdate=(\d{4})-(\d{1,2})-(\d{1,2})/)||null);
   if(TEST_DATE){ now0=new Date(+TEST_DATE[1], +TEST_DATE[2]-1, +TEST_DATE[3], 18, 0, 0);
     document.addEventListener('DOMContentLoaded', function(){ var b=document.createElement('div');
@@ -380,7 +386,6 @@
       b.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:999;background:#C0392B;color:#fff;font-weight:700;text-align:center;padding:8px;font-size:15px';
       document.body.appendChild(b); }); }
 
-  function csvUrl(gid){ return 'https://docs.google.com/spreadsheets/d/'+SPREADSHEET_ID+'/export?format=csv&gid='+gid; }
   function pad(n){ return String(n).padStart(2,'0'); }
   function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   var DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -696,21 +701,22 @@
     if(p.how!=='new' && needsInfo(p) && !skippedToday(p)){ askInfo(p); return; }
     doSignIn(p);
   }
-  function doSignIn(p){
+  var pendingAttendance = new Set();
+  async function doSignIn(p){
     var id=uid(p);
+    if (!await saveAttendance(p, 'In')) return;
     checkedIn[id]={ name:dispName(p), inTime:new Date(), outTime:null, p:p };
     saveLocal();
-    postSignIO(p,'In');
     showWelcome('Welcome, '+p.first+'!', 'Signed in at '+fmtT(checkedIn[id].inTime)+((p.how==='new')?' · thanks for joining us!':''));
     document.getElementById('search').value=''; renderAll();
   }
-  function signOut(p, sure){
+  async function signOut(p, sure){
     var id=uid(p), rec=checkedIn[id]; if(!rec || rec.outTime) return;
     // A second tap right after signing in is almost always a double tap, not a real sign-out
     if(!sure && (new Date()-rec.inTime) < SIGNOUT_GUARD_MIN*60000){ askSignOut(p, rec); return; }
+    if (!await saveAttendance(p, 'Out')) return;
     rec.outTime=new Date();
     saveLocal();
-    postSignIO(p,'Out');
     showWelcome('Thanks, '+p.first+'!', 'Signed out at '+fmtT(rec.outTime)+' · '+durr(rec.inTime,rec.outTime)+' today');
     document.getElementById('search').value=''; renderAll();
   }
@@ -718,6 +724,7 @@
   /* ===== remember today's sign-ins across refreshes and devices ===== */
   var LS_KEY='qfp_checkins_'+keyOf(now0);
   function saveLocal(){
+    if (PREVIEW) return;
     try{
       var o={}; Object.keys(checkedIn).forEach(function(k){ var r=checkedIn[k];
         o[k]={ name:r.name, inTime:+r.inTime, outTime:r.outTime?+r.outTime:null, p:r.p }; });
@@ -771,14 +778,15 @@
   }
   function syncCheckins(){
     if(PREVIEW || !CHECKINS_GID || CHECKINS_GID.indexOf('PASTE')>-1) return;
-    fetch(csvUrl(CHECKINS_GID)+'&t='+Date.now()).then(function(r){ return r.ok?r.text():''; })
+    QFP.csv('attendance', CHECKINS_GID)
       .then(function(t){ if(!t) return; applySheetCheckins(parseCSV(t)); renderAll(); })
       .catch(function(){});
   }
   // m (optional) = manual entry: { date:Date, time:'7:45 AM' } — the shift date and the real time,
   // since the form's own Timestamp will be when they filled it in.
   function postSignIO(p,action,m){
-    if(CHECKIN_FORM_ACTION.indexOf('PASTE')>-1) return; // not configured yet
+    if(PREVIEW) return Promise.resolve();
+    if(!attendanceReady) return Promise.reject(new Error('Attendance is unavailable.')); // not configured yet
     var fd=new FormData();
     fd.append(CK.first,p.first); fd.append(CK.last,p.last||'');
     fd.append(CK.email,isNone(p.email)?'':(p.email||'')); fd.append(CK.phone,p.phone||'');
@@ -793,7 +801,25 @@
     if(CK.how && CK.how.indexOf('PASTE')===-1) fd.append(CK.how, how);
     if(CK.action && CK.action.indexOf('PASTE')===-1) fd.append(CK.action, action);
     if(m && CK.mtime && CK.mtime.indexOf('PASTE')===-1) fd.append(CK.mtime, m.time);
-    fetch(CHECKIN_FORM_ACTION,{method:'POST',mode:'no-cors',body:fd}).catch(function(){});
+    return QFP.request('attendanceWrite', { fields: Object.fromEntries(fd) });
+  }
+
+  async function saveAttendance(p, action, manual) {
+    var id = uid(p);
+    if (pendingAttendance.has(id)) return false;
+    pendingAttendance.add(id);
+    try {
+      await postSignIO(p, action, manual && manual.in);
+      if (manual) await postSignIO(p, 'Out', manual.out);
+      return true;
+    } catch (_) {
+      var banner = document.getElementById('banner');
+      banner.style.display = 'block';
+      banner.textContent = 'Attendance could not be confirmed. Ask a supervisor before retrying.';
+      return false;
+    } finally {
+      pendingAttendance.delete(id);
+    }
   }
 
   /* ===== "Sign out already?" ===== */
@@ -830,8 +856,8 @@
   function needPhone(p){ return !isNone(p.phone) && !phoneOk(p.phone); }
   function needsInfo(p){ return needEmail(p) || needPhone(p); }
   var SKIP_KEY='qfp_infoskip_'+keyOf(now0);
-  function skippedToday(p){ try{ return !!JSON.parse(localStorage.getItem(SKIP_KEY)||'{}')[uid(p)]; }catch(e){ return false; } }
-  function markSkipped(p){ try{ var o=JSON.parse(localStorage.getItem(SKIP_KEY)||'{}'); o[uid(p)]=1; localStorage.setItem(SKIP_KEY,JSON.stringify(o)); }catch(e){} }
+  function skippedToday(p){ if (PREVIEW) return false; try{ return !!JSON.parse(localStorage.getItem(SKIP_KEY)||'{}')[uid(p)]; }catch(e){ return false; } }
+  function markSkipped(p){ if (PREVIEW) return; try{ var o=JSON.parse(localStorage.getItem(SKIP_KEY)||'{}'); o[uid(p)]=1; localStorage.setItem(SKIP_KEY,JSON.stringify(o)); }catch(e){} }
 
   // Shows the problem under a field; a typo'd domain gets a one-tap "Use ...?" fix.
   function showEmailErr(inp, errEl, prob){
@@ -929,7 +955,7 @@
     b.onclick=function(){ mRole=b.getAttribute('data-r');
       [].forEach.call($('mRoles').children,function(x){ x.classList.toggle('on',x===b); }); };
   });
-  $('mSubmit').onclick=function(){
+  $('mSubmit').onclick=async function(){
     var err=$('mErr'), p;
     if(mPick) p={ first:mPick.first, last:mPick.last, email:mPick.email, phone:mPick.phone };
     else {
@@ -941,7 +967,7 @@
     var dv=$('mDate').value, tin=$('mIn').value, tout=$('mOut').value;
     if(!dv){ err.textContent='Please choose the date.'; return; }
     if(!tin||!tout){ err.textContent='Please enter both the time you started and the time you finished.'; return; }
-    var day=toLocalDate(dv), today=new Date(); today.setHours(0,0,0,0);
+    var day=toLocalDate(dv), today=pantryNow(); today.setHours(0,0,0,0);
     var oldest=new Date(today); oldest.setDate(today.getDate()-MANUAL_DAYS_BACK);
     if(day>today){ err.textContent='That date is in the future.'; return; }
     if(day<oldest){ err.textContent='For time older than '+MANUAL_DAYS_BACK+' days, please tell the volunteer coordinator.'; return; }
@@ -949,10 +975,14 @@
     if(mins<=0){ err.textContent='The finish time needs to be after the start time.'; return; }
     if(mins>12*60){ err.textContent='That\'s more than 12 hours — please double-check the times.'; return; }
     var dt=new Date(day); dt.setHours(+b[0],+b[1],0,0);
-    if(dt>new Date()){ err.textContent='The finish time hasn\'t happened yet.'; return; }
+    if(dt>pantryNow()){ err.textContent='The finish time hasn\'t happened yet.'; return; }
 
-    postSignIO(p,'In',{ date:day, time:fmt12(tin) });
-    setTimeout(function(){ postSignIO(p,'Out',{ date:day, time:fmt12(tout) }); },1200);   // keep In before Out
+    if (!await saveAttendance(p, 'In', {
+      in: { date:day, time:fmt12(tin) }, out: { date:day, time:fmt12(tout) }
+    })) {
+      err.textContent = 'The entry could not be confirmed. Ask a supervisor to check both times before retrying.';
+      return;
+    }
 
     // If it was for today, show them as done on the kiosk too.
     if(keyOf(day)===keyOf(now0)){
@@ -970,7 +1000,7 @@
     renderHeader(); buildDirectory(); renderAll(); tickClock(); setInterval(tickClock,1000);
     syncCheckins(); setInterval(syncCheckins,60000);
     // Kiosk stays on all day: start fresh when the date rolls over.
-    setInterval(function(){ if(keyOf(new Date())!==keyOf(now0)) location.reload(); },60000);
+    setInterval(function(){ if(!PREVIEW && keyOf(pantryNow())!==keyOf(now0)) location.reload(); },60000);
   }
   if(PREVIEW){ useSample(); init(); }
   else {
@@ -980,14 +1010,14 @@
     if(gidSet(BAGPACKERS_GID)) opt.push(['bag',BAGPACKERS_GID]);
     if(gidSet(GAH_GID)) opt.push(['gah',GAH_GID]);
     var tasks=[
-      fetch(csvUrl(SUPERVISORS_GID)).then(function(r){ if(!r.ok)throw 0; return r.text(); }),
-      fetch(csvUrl(SIGNUPS_GID)).then(function(r){ if(!r.ok)throw 0; return r.text(); })
+      QFP.csv('attendance', SUPERVISORS_GID),
+      QFP.csv('attendance', SIGNUPS_GID)
     ];
-    opt.forEach(function(o){ tasks.push(fetch(csvUrl(o[1])).then(function(r){ return r.ok?r.text():''; }).catch(function(){ return ''; })); });
+    opt.forEach(function(o){ tasks.push(QFP.csv('attendance', o[1]).catch(function(){ return ''; })); });
     // Helper tabs are read by name. If a tab doesn't exist, Google returns a different tab, so only keep it if it has a "Shift Day" header.
     var helperReqs=HELPER_TABS.map(function(t){
-      return fetch('https://docs.google.com/spreadsheets/d/'+SPREADSHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(t[0])+'&t='+Date.now())
-        .then(function(r){ return r.ok?r.text():''; }).catch(function(){ return ''; })
+      return QFP.csv('attendance', t[0])
+        .catch(function(){ return ''; })
         .then(function(txt){ var rows=parseCSV(txt);
           if(!(rows[0]||[]).some(function(x){ return /shift day/i.test(String(x)); })) rows=[];
           return { label:t[1], rc:t[2], rows:rows }; });
@@ -1001,24 +1031,31 @@
         else if(o[0]==='bag') bagPackersData=parseCSV(txt);
         else if(o[0]==='gah') gahData=parseCSV(txt);
       });
+      attendanceReady = true;
       init();
-    }).catch(function(){ useSample(); init(); });
+    }).catch(function(){
+      document.getElementById('qfp-protected').hidden = true;
+      var panel = document.getElementById('qfp-gate');
+      panel.hidden = false;
+      panel.textContent = 'Attendance is unavailable. Reload to try again.';
+      QFP.controls(panel, 'attendance', false);
+    });
   }
 
   function useSample(){
     document.getElementById('banner').style.display='block';
-    document.getElementById('banner').textContent='Preview mode: showing example volunteers. On your live site, today\'s real schedule loads automatically.';
+    document.getElementById('banner').textContent='Preview uses sample volunteers. Attendance is never submitted.';
     supervisorsData=[['Day','Group','Name','Phone','Email'],
       ['Monday','','Joanne Kater','',''],['Wednesday','','Virginia Steeb','',''],['Friday','','Kate Street','','']];
     var iso=(now0.getMonth()+1)+'/'+now0.getDate()+'/'+now0.getFullYear();
     signupsData=[['Timestamp','First','Last','Email','Phone','Date','Reason','Status'],
-      ['','Linda','Carter','linda@example.org','267-555-1001',iso,'',''],
-      ['','Robert','Hayes','robert@example.org','267-555-1002',iso,'',''],
-      ['','James','Brennan','james@example.org','267-555-1003',iso,'',''],
-      ['','Susan','Reed','susan@example.org','267-555-1004',iso,'',''],
-      ['','Dawn','Miller','dawn@example.org','267-555-1005','2020-01-01','',''],
-      ['','Ken','Carr','ken@example.org','267-555-1006','2020-01-01','',''],
-      ['','Christie','Gera','christie@example.org','267-555-1007','2020-01-01','','']];
+      ['','Linda','Carter','linda@example.org','215-555-0100',iso,'',''],
+      ['','Robert','Hayes','robert@example.org','215-555-0100',iso,'',''],
+      ['','James','Brennan','james@example.org','215-555-0100',iso,'',''],
+      ['','Susan','Reed','susan@example.org','215-555-0100',iso,'',''],
+      ['','Dawn','Miller','dawn@example.org','215-555-0100','2020-01-01','',''],
+      ['','Ken','Carr','ken@example.org','215-555-0100','2020-01-01','',''],
+      ['','Christie','Gera','christie@example.org','215-555-0100','2020-01-01','','']];
     gahData=[['Store','Monday','Tuesday','Wednesday','Thursday','Friday'],
       ['Giant','Jim Smith','Nicole O.','Kaitlin (as avail)','Donna & Claude',''],
       ['Giant LOWES','Jim Smith','','','Donna & Claude','Alan G'],
@@ -1026,11 +1063,11 @@
       ['Walmart','Ed Angelo','Butch','','Clark',''],
       ['Grocery Outlet','','Alicia D.','','','']];
     bagPackersData=[['Day','Week','Packer','Phone','Email','Backup','Backup Phone','Backup Email'],
-      ['Sunday','1st',"Michele O'Donnell",'267-261-5044','cheleybelly@yahoo.com','Angela Thomas','',''],
-      ['Monday Evening','1st','Alicia Garner','267-424-0319','agarner311@yahoo.com','','',''],
+      ['Sunday','1st',"Michele O'Donnell",'215-555-0100','packer@example.org','Angela Thomas','',''],
+      ['Monday Evening','1st','Alicia Garner','215-555-0100','backup@example.org','','',''],
       ['Thursday Afternoon','1st','Samantha D','570-730-7529','','','','']];
   }
-})();
+});
 </script>
 </body>
 </html>

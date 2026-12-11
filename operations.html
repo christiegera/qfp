@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Operations Center | Quakertown Food Pantry</title>
+  <link rel="stylesheet" href="operations.css">
+  <script src="qfp-config.js" defer></script>
+  <script src="qfp-access.js" defer></script>
+  <script src="operations.js" defer></script>
+</head>
+<body>
+  <header>
+    <img src="qfp_trans.png" alt="Quakertown Food Pantry">
+    <h1>Operations Center</h1>
+    <a href="portal.html">Volunteer portal</a>
+  </header>
+  <main>
+    <div class="toolbar">
+      <button id="login" type="button">Sign in with Google</button>
+      <button id="logout" type="button" hidden>Sign out</button>
+      <output id="status" role="status"></output>
+    </div>
+    <div id="workspace" hidden>
+      <nav id="tasks" aria-label="Pantry tasks"></nav>
+      <section aria-labelledby="title">
+        <h2 id="title"></h2>
+        <p id="guidance"></p>
+        <form id="search" class="toolbar" hidden>
+          <label>Find a record <input type="search" id="query"></label>
+          <button>Search</button>
+          <button id="add" type="button" hidden>Add record</button>
+        </form>
+        <div id="records"></div>
+        <div id="pagination" class="toolbar" hidden>
+          <button id="prev" type="button">Previous</button>
+          <span id="page"></span>
+          <button id="next" type="button">Next</button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <dialog id="editor">
+    <form id="edit">
+      <h2 id="edit-title">Edit record</h2>
+      <div id="fields"></div>
+      <div class="toolbar">
+        <button id="save">Save</button>
+        <button id="close" type="button">Cancel</button>
+      </div>
+      <p id="edit-status" role="status"></p>
+    </form>
+  </dialog>
+</body>
+</html>
