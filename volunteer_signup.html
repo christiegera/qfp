@@ -492,11 +492,11 @@
         // Past day: read-only, but keep the names so people can see who was on
         html+='<div class="cell past"><div class="chead"><div class="daynum">'+dd+'</div>';
         html+='<div class="time">'+shift.time+'</div></div><div class="roster">';
-        if(shift.group) html+='<div class="slot filled">&#128101; '+esc(shift.group)+'</div>';
-        for(var pi=0;pi<shift.volunteers.length;pi++) html+='<div class="slot filled">&#128100; '+esc(shift.volunteers[pi])+'</div>';
+        if(shift.group) html+='<div class="slot filled">Group day</div>';
+        if(shift.volunteers.length) html+='<div class="slot filled">'+shift.volunteers.length+' signed up</div>';
         if(!shift.group&&!shift.volunteers.length) html+='<div class="pastlbl">No online sign-ups</div>';
         html+='</div>';
-        if(shift.supervisor&&shift.supervisor.name&&shift.supervisor.name!=='TBD') html+='<div class="sup">Sup: '+esc(shift.supervisor.name)+'</div>';
+
         html+='</div>'; continue;
       }
       var filled=shift.volunteers.length, isFull=filled>=MAX_SLOTS, isGroup=!!shift.group, isSel=!!selected[k];
@@ -508,17 +508,17 @@
       html+='<div class="time">'+shift.time+'</div></div>';
       if(isGroup){
         html+='<div class="pill">Group day</div>';
-        html+='<div class="roster"><div class="slot group">&#128101; '+esc(shift.group)+'</div></div>';
+        html+='<div class="roster"><div class="slot group">Reserved for a group</div></div>';
       } else {
         // Only list who's signed up, then a single "spots open" line, so cells stay short.
         html+='<div class="roster">';
-        for(var si=0;si<filled&&si<MAX_SLOTS;si++) html+='<div class="slot filled">&#128100; '+esc(shift.volunteers[si])+'</div>';
+        if(filled) html+='<div class="slot filled">'+filled+' signed up</div>';
         html+='</div>';
         var openN=MAX_SLOTS-filled;
         if(isFull) html+='<div class="avail">Full</div>';
         else html+='<div class="avail '+(openN<=2?'low':'ok')+'">'+openN+' spot'+(openN===1?'':'s')+' open</div>';
       }
-      if(shift.supervisor&&shift.supervisor.name&&shift.supervisor.name!=='TBD') html+='<div class="sup">Sup: '+esc(shift.supervisor.name)+'</div>';
+
       html+='</div>';
     }
     grid.innerHTML=html;
