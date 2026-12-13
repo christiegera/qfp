@@ -91,9 +91,11 @@ function qfpAdminRead_(request) {
   const offset = Math.min(Math.max(Number(request.offset) || 0, 0), count);
   const values = count && task.columns ? task.sheet.getRange(start, 1, count, task.columns).getDisplayValues() : [];
   const matches = values.map((row, index) => ({ values: row, row: start + index }))
-    .filter(item => request.task !== 'closures' || item.values[0] || item.values[1])
+    .filter(item => request.task !== 'closures' || (request.upcoming ? qfpUpcoming_(item.values[0]) : item.values[0] || item.values[1]))
     .filter(item => request.task !== 'scheduling' || qfpUpcoming_(item.values[5], item.values[7]))
     .filter(item => item.values.some(value => value && (!query || value.toLowerCase().includes(query))));
+  const dateColumn = request.task === 'scheduling' ? 5 : request.task === 'closures' && request.upcoming ? 0 : -1;
+  if (dateColumn >= 0) matches.sort((a, b) => new Date(a.values[dateColumn]) - new Date(b.values[dateColumn]));
   return { labels: task.labels, rows: matches.slice(offset, offset + 30).map(item => ({
     ...item, version: qfpDigest_(JSON.stringify(item.values)),
     ...(request.task === 'closures' ? { closureDate: qfpClosureRowDate_(task.sheet, item.row) } : {})

@@ -127,14 +127,8 @@ async function load() {
     else item.removeAttribute('aria-current');
   }
   if (task === 'home') {
-    byId('title').textContent = 'What do you need to do?';
-    const shortcuts = document.createElement('div');
-    shortcuts.className = 'shortcuts';
-    for (const [destination, label] of [
-      ['closures', 'Close the pantry'], ['menu', 'Update the weekly menu'],
-      ['announcements', 'Post an announcement'], ['scheduling', 'See upcoming shifts']
-    ]) shortcuts.append(actionButton(label, () => openTask(destination)));
-    records.append(shortcuts);
+    byId('title').textContent = 'Pantry at a glance';
+    await renderHome(records, revision);
     return;
   }
   if (task === 'previews') {
@@ -196,6 +190,59 @@ async function load() {
       records.append(article);
     }
   } catch (error) { if (revision === latest) handle(error); }
+}
+
+async function renderHome(container, revision) {
+  const date = document.createElement('p');
+  date.className = 'home-date';
+  date.textContent = new Intl.DateTimeFormat('en-US', {
+    timeZone: 'America/New_York', dateStyle: 'full'
+  }).format(new Date());
+  const actions = document.createElement('div');
+  actions.className = 'shortcuts';
+  const closure = actionButton('Add a closure', () => editClosure(null));
+  closure.className = 'primary-action';
+  actions.append(closure,
+    actionButton('Update the weekly menu', () => openTask('menu')),
+    actionButton('Post an announcement', () => openTask('announcements')));
+  const cards = document.createElement('div');
+  cards.className = 'home-cards';
+  container.append(date, actions, cards);
+
+  await Promise.all([
+    ['scheduling', 'Upcoming volunteer assignments', 'See the shift list', 'No upcoming assignments listed.', ['Shift Date', 'Shift', 'Volunteer', 'First Name', 'Last Name']],
+    ['closures', 'Scheduled closures', 'Manage closures', 'No upcoming closures listed.', ['Date', 'Reason', 'Holiday']]
+  ].map(async ([task, heading, action, empty, fields]) => {
+    const card = document.createElement('div');
+    card.className = 'home-card';
+    const title = document.createElement('h3');
+    title.textContent = heading;
+    const body = document.createElement('div');
+    body.textContent = 'Loading…';
+    card.append(title, body, actionButton(action, () => openTask(task)));
+    cards.append(card);
+    try {
+      const result = await admin('adminRead', { task, upcoming: true });
+      if (revision !== latest) return;
+      const today = new Intl.DateTimeFormat('sv-SE', {
+        timeZone: 'America/New_York', year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(new Date());
+      const rows = task === 'closures'
+        ? result.rows.filter(row => row.closureDate && row.closureDate >= today)
+          .sort((a, b) => a.closureDate.localeCompare(b.closureDate))
+        : result.rows;
+      const list = document.createElement('ul');
+      for (const row of rows.slice(0, 3)) {
+        const item = document.createElement('li');
+        item.textContent = fields.map(field => row.values[result.labels.indexOf(field)]).filter(Boolean).join(' · ');
+        if (item.textContent) list.append(item);
+      }
+      body.replaceChildren(list.children.length ? list : document.createTextNode(empty));
+    } catch (error) {
+      if (revision === latest && ['denied', 'google'].includes(error.code)) handle(error);
+      else body.textContent = 'Could not load this list.';
+    }
+  }));
 }
 
 function actionButton(label, click) {

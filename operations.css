@@ -36,3 +36,23 @@ textarea { resize: vertical; }
 #search-panel { margin: .25rem 0 .75rem; }
 #search-panel summary { cursor: pointer; padding: .6rem 0; }
 #records article { background: #fffaf5; border: 1px solid #eaded2; border-radius: .5rem; padding: .8rem; margin: .6rem 0; }
+
+#workspace > section:has(.home-cards) {
+  background: linear-gradient(135deg, #fff1df, #fff 65%);
+  border-top: 4px solid #ca602b;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+#workspace > section:has(.home-cards) h2 {
+  color: #53250e;
+  font-size: clamp(1.9rem, 5vw, 3rem);
+  margin: .35rem 0 0;
+}
+#guidance:empty { display: none; }
+.home-date { color: #654c3d; margin: .4rem 0 1.4rem; }
+.primary-action { background: #963c12; border-color: #963c12; color: white; }
+.home-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: .9rem; margin-top: 1.2rem; }
+.home-card { display: flex; flex-direction: column; gap: .65rem; padding: 1rem; background: #fff; border: 1px solid #e8dbce; border-radius: .65rem; }
+.home-card h3 { margin: 0; color: #53250e; }
+.home-card ul { padding-left: 1.2rem; margin: 0; }
+.home-card li + li { margin-top: .4rem; }
+.home-card button { align-self: flex-start; margin-top: auto; }
