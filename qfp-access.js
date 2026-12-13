@@ -11,7 +11,7 @@
     if (!endpoint) throw new Error('The pantry service has not been configured.');
     const response = await fetch(endpoint, {
       method: 'POST', credentials: 'omit', cache: 'no-store',
-      body: JSON.stringify({ ...fields, action, token })
+      body: JSON.stringify({ ...fields, action, token, service: 'qfp-operations' })
     });
     if (!response.ok) throw new Error('The pantry service is unavailable.');
     const result = await response.json();

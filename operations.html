@@ -51,5 +51,21 @@
       <p id="edit-status" role="status"></p>
     </form>
   </dialog>
+  <dialog id="closure-editor">
+    <form id="closure-form">
+      <h2>Manage closure</h2>
+      <p><label>Date <input id="closure-date" type="date" required></label></p>
+      <p><label>Reason <input id="closure-reason" required maxlength="160"></label></p>
+      <div class="toolbar">
+        <button id="closure-save">Save without emailing</button>
+        <button id="closure-preview" type="button">Preview recipients</button>
+        <button id="closure-send" type="button" hidden>Save and send emails</button>
+        <button id="closure-remove" type="button">Remove closure</button>
+        <button id="closure-close" type="button">Close</button>
+      </div>
+      <p id="closure-status" role="status"></p>
+      <div id="closure-recipients"></div>
+    </form>
+  </dialog>
 </body>
 </html>

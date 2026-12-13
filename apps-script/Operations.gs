@@ -2,7 +2,7 @@
 // Operations whose business rules depend on existing triggers remain read-only.
 const QFP_TASKS = {
   scheduling: ['MASTER_ID', 'Signups', 1, ['Timestamp', 'First Name', 'Last Name', 'Email', 'Phone number', 'Shift Date', 'Column 1', 'Column 2'], []],
-  directory: ['MASTER_ID', 'Volunteers', 1, [], []],
+  directory: ['MASTER_ID', 'Volunteers', 2, [], []],
   applications: ['MASTER_ID', 'Applications', 1, ['Submitted', 'Email', 'Name'], []],
   bags: ['MASTER_ID', 'Bag Packers', 1, ['Day', 'Week', 'Packer', 'Phone', 'Email', 'Backup', 'Backup Phone', 'Backup Email'], [2, 3, 4, 5, 6, 7]],
   drivers: ['MASTER_ID', 'GAH Driver Schedule', 2, ['Store', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'], [1, 2, 3, 4, 5]],
@@ -52,6 +52,8 @@ function qfpAdmin_(request) {
     case 'adminSession': return { actor };
     case 'adminRead': return qfpAdminRead_(request);
     case 'adminSave': return qfpAdminSave_(request, actor);
+    case 'closurePreview': return qfpClosurePreview_(request);
+    case 'closureSave': return qfpClosureSave_(request, actor);
     case 'adminUndo': return qfpAdminUndo_(request, actor);
     default: qfpFail_('unknown', 'Unknown pantry operation.');
   }
@@ -60,7 +62,7 @@ function qfpAdmin_(request) {
 function qfpTask_(task) {
   if (!Object.prototype.hasOwnProperty.call(QFP_TASKS, task)) qfpFail_('unknown', 'Unknown pantry task.');
   const [source, name, header, expected, editable, create] = QFP_TASKS[task];
-  const sheet = qfpSheet_(source, name);
+  const sheet = qfpOpsSheet_(source, name);
   if (task === 'fund') {
     const valid = sheet.getRange('A1').getDisplayValue().trim().toLowerCase() === 'raised';
     return { sheet, header: 0, labels: ['Fundraising measure', 'Amount raised ($)'], columns: 2,
@@ -75,7 +77,7 @@ function qfpTask_(task) {
 
 function qfpAdminRead_(request) {
   if (request.task === 'history') {
-    const sheet = qfpSheet_('MASTER_ID', 'Operations Activity');
+    const sheet = qfpOpsSheet_('MASTER_ID', 'Operations Activity');
     const end = sheet.getLastRow();
     const start = Math.max(2, end - 49);
     const rows = end < 2 ? [] : sheet.getRange(start, 1, end - start + 1, 8).getDisplayValues().reverse();
@@ -89,10 +91,12 @@ function qfpAdminRead_(request) {
   const offset = Math.min(Math.max(Number(request.offset) || 0, 0), count);
   const values = count && task.columns ? task.sheet.getRange(start, 1, count, task.columns).getDisplayValues() : [];
   const matches = values.map((row, index) => ({ values: row, row: start + index }))
+    .filter(item => request.task !== 'closures' || item.values[0] || item.values[1])
     .filter(item => request.task !== 'scheduling' || qfpUpcoming_(item.values[5], item.values[7]))
     .filter(item => item.values.some(value => value && (!query || value.toLowerCase().includes(query))));
   return { labels: task.labels, rows: matches.slice(offset, offset + 30).map(item => ({
-    ...item, version: qfpDigest_(JSON.stringify(item.values))
+    ...item, version: qfpDigest_(JSON.stringify(item.values)),
+    ...(request.task === 'closures' ? { closureDate: qfpClosureRowDate_(task.sheet, item.row) } : {})
   })), total: matches.length, editable: task.editable, create: task.create, valid: task.valid };
 }
 
@@ -118,7 +122,7 @@ function qfpAudit_(sheet, actor, task, operation, row, before, after, id) {
 function qfpAdminSave_(request, actor) {
   return qfpWithLock_(() => {
     const task = qfpTask_(request.task);
-    const audit = qfpSheet_('MASTER_ID', 'Operations Activity');
+    const audit = qfpOpsSheet_('MASTER_ID', 'Operations Activity');
     if (!task.editable.length) qfpFail_('read-only', 'This task is available for review only.');
     const isNew = request.row === null;
     if (isNew && !task.create) qfpFail_('read-only', 'This task does not support adding records.');
@@ -188,7 +192,7 @@ function qfpWriteCells_(task, row, changes) {
 
 function qfpAdminUndo_(request, actor) {
   return qfpWithLock_(() => {
-    const audit = qfpSheet_('MASTER_ID', 'Operations Activity');
+    const audit = qfpOpsSheet_('MASTER_ID', 'Operations Activity');
     const records = audit.getDataRange().getDisplayValues().slice(1).filter(row => row[7].split(':')[0] === request.id);
     const saved = records.find(row => row[3] === 'Saved');
     if (!saved || records.some(row => /^Undo/.test(row[3]))) qfpFail_('undo', 'This edit is unavailable for undo.');

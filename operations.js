@@ -13,7 +13,7 @@ const guidance = {
   menu: 'Enter a Sunday in Week Of on the first row of a menu. Add following rows in the same order as they should appear on the board.',
   announcements: 'Leave the start or end date blank for an open-ended schedule. Clear the message to remove an announcement from rotation.',
   drives: 'Leave the date blank for an ongoing drive.',
-  closures: 'Use the existing closure workflow to change a closure or notify volunteers.',
+  closures: 'Save a closure to update the calendar. Preview recipients before sending an email. Removing a closure does not email a reopening notice.',
   previews: 'Previews use sample data and do not submit attendance or send messages.'
 };
 
@@ -39,6 +39,7 @@ function signedOut(message = '') {
   byId('login').hidden = false;
   byId('logout').hidden = true;
   if (byId('editor').open) byId('editor').close();
+  if (byId("closure-editor").open) byId("closure-editor").close();
   status.textContent = message;
 }
 
@@ -129,9 +130,16 @@ async function load() {
     if (revision !== latest) return;
     status.textContent = !result.rows.length ? 'No records found.' :
       result.valid === false ? 'The sheet layout needs review. Editing is disabled.' :
-      !result.editable.length && task !== 'history' ? 'Available for review only.' : '';
-    byId('add').hidden = !result.create;
-    byId('add').onclick = () => edit(null, result);
+      !result.editable.length && !['history', 'closures'].includes(task) ? 'Available for review only.' : '';
+    if (task === 'closures' && result.valid) {
+      byId('add').hidden = false;
+      byId('add').textContent = 'Add closure';
+      byId('add').onclick = () => editClosure(null);
+    } else {
+      byId('add').hidden = !result.create;
+      byId('add').textContent = 'Add record';
+      byId('add').onclick = () => edit(null, result);
+    }
     byId('pagination').hidden = !offset && !(result.total > 30);
     byId('prev').disabled = offset === 0;
     byId('next').disabled = offset + 30 >= result.total;
@@ -148,6 +156,7 @@ async function load() {
         details.append(heading, cell);
       });
       article.append(details);
+      if (task === 'closures' && result.valid) article.append(actionButton('Manage closure', () => editClosure(record)));
       if (result.editable.length) article.append(actionButton('Edit record', () => edit(record, result)));
       if (task === 'history' && record.values[3] === 'Saved') {
         article.append(actionButton('Undo edit', async event => {
@@ -212,3 +221,89 @@ byId('edit').onsubmit = async event => {
 byId('search').onsubmit = event => { event.preventDefault(); offset = 0; load(); };
 byId('prev').onclick = () => { offset -= 30; load(); };
 byId('next').onclick = () => { offset += 30; load(); };
+
+function editClosure(record) {
+  const dialog = byId('closure-editor');
+  const form = byId('closure-form');
+  const date = byId('closure-date');
+  const reason = byId('closure-reason');
+  const recipients = byId('closure-recipients');
+  const message = byId('closure-status');
+  const send = byId('closure-send');
+  const remove = byId('closure-remove');
+  const preview = byId('closure-preview');
+  let confirmation = '';
+  let opened = true;
+  dialog.onclose = () => { opened = false; };
+  date.value = record?.closureDate || '';
+  reason.value = record?.values[1] || '';
+  date.disabled = Boolean(record?.values[2]);
+  remove.hidden = !record;
+  preview.hidden = Boolean(record?.values[2]);
+  function resetPreview() {
+    confirmation = '';
+    send.hidden = true;
+    recipients.replaceChildren();
+    message.textContent = '';
+  }
+  function fields() {
+    return { row: record?.row ?? null, version: record?.version, date: date.value, reason: reason.value };
+  }
+  async function run(operation) {
+    const buttons = [...form.querySelectorAll('button')];
+    buttons.forEach(item => { item.disabled = true; });
+    try { await operation(); }
+    catch (error) { if (opened) handle(error, message); }
+    finally { buttons.forEach(item => { item.disabled = false; }); }
+  }
+  async function save(options = {}) {
+    const result = await admin('closureSave', { ...fields(), ...options });
+    dialog.close();
+    await load();
+    status.textContent = options.remove ? 'Closure removed from the calendar.' : result.notification ?
+      'Closure saved. ' + result.notification : 'Closure saved to the calendar.';
+  }
+  form.oninput = resetPreview;
+  form.onsubmit = event => {
+    event.preventDefault();
+    run(() => save());
+  };
+  byId('closure-close').onclick = () => dialog.close();
+  preview.onclick = () => {
+    if (!form.reportValidity()) return;
+    resetPreview();
+    const draft = fields();
+    run(async () => {
+      const result = await admin('closurePreview', draft);
+      if (!opened || date.value !== draft.date || reason.value !== draft.reason) return;
+      confirmation = result.confirmation;
+      const summary = document.createElement('p');
+      summary.textContent = result.groups.length + ' inboxes to email, ' + result.noEmail.length + ' people to call or text.';
+      const list = document.createElement('ul');
+      for (const group of result.groups) {
+        const row = document.createElement('li');
+        row.textContent = group.firsts.join(', ') + ' (' + group.email + ') — ' + group.roles.join(', ');
+        list.append(row);
+      }
+      for (const person of result.noEmail) {
+        const row = document.createElement('li');
+        row.textContent = [person.first, person.last, person.role, person.phone || 'No phone on file'].join(' ');
+        list.append(row);
+      }
+      recipients.append(summary, list);
+      send.hidden = false;
+    });
+  };
+  send.onclick = () => {
+    if (confirmation && form.reportValidity() && window.confirm('Save this closure and email the reviewed recipients?')) {
+      run(() => save({ confirmation }));
+    }
+  };
+  remove.onclick = () => {
+    if (window.confirm('Remove this closure from the calendar? No reopening email will be sent.')) {
+      run(() => save({ remove: true, date: record.closureDate }));
+    }
+  };
+  resetPreview();
+  dialog.showModal();
+}

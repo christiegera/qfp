@@ -51,7 +51,7 @@ function fixture() {
       return { getResponseCode: () => 200, getContentText: () => JSON.stringify(details) };
     } }
   });
-  for (const file of ['Code.gs', 'Operations.gs']) {
+  for (const file of ['Code.gs', 'Operations.gs', 'Closures.gs']) {
     vm.runInContext(readFileSync(join(__dirname, '../apps-script', file), 'utf8'), context, { filename: file });
   }
   return { dispatch: context.qfpDispatch_, config, sheets };
@@ -103,4 +103,67 @@ test('an administrator is checked against the current allowlist on subsequent re
   assert.equal(dispatch({ action:'adminSession', googleToken:'fixture-google' }).actor, 'admin@example.invalid');
   sheets.Administrators[1][2] = 'FALSE';
   assert.throws(() => dispatch({ action:'adminRead', googleToken:'fixture-google', task:'scheduling' }), /active administrator/);
+});
+
+test('closure preview is read-only and sending requires a fresh preview and explicit enablement', () => {
+  const script = readFileSync(join(__dirname, '../apps-script/Closures.gs'), 'utf8');
+  const rows = [[new Date('2030-02-10T00:00:00Z'), 'Snow', '']];
+  const audits = [];
+  const sends = [];
+  const config = new Map([['CLOSURE_INTEGRATION', 'ready']]);
+  let groups = [{ email: 'fixture@example.invalid', roles: ['Shift'] }];
+  const sheet = {
+    getParent: () => ({ getSpreadsheetTimeZone: () => 'UTC' }),
+    getLastRow: () => rows.length + 1,
+    getDataRange: () => ({ getValues: () => [[], ...rows] }),
+    getRange: (row, column) => ({
+      getValue: () => rows[row - 2][column - 1],
+      getDisplayValue: () => rows[row - 2][column - 1],
+      getValues: () => [rows[row - 2]],
+      getDisplayValues: () => [rows[row - 2].map(String)],
+      getFormulas: () => [['', '', '']],
+      setValues: ([values]) => rows[row - 2].splice(0, 2, ...values)
+    })
+  };
+  const context = vm.createContext({
+    Date, Utilities: {
+      parseDate: key => new Date(key + 'T00:00:00Z'),
+      formatDate: date => date.toISOString().slice(0, 10),
+      getUuid: randomUUID
+    },
+    qfpProperties_: () => ({ getProperty: key => config.get(key), setProperty: (key, value) => config.set(key, value) }),
+    qfpTask_: () => ({ valid: true, sheet }),
+    qfpCellValue_: value => value,
+    qfpFail_: (_, message) => { throw new Error(message); },
+    qfpDigest_: value => createHash('sha256').update(value).digest('hex'),
+    qfpWithLock_: fn => fn(),
+    qfpOpsSheet_: () => ({}),
+    qfpAudit_: (...args) => audits.push(args),
+    closureRecipients_: () => groups,
+    closureGroup_: list => ({ groups: list, noEmail: [] }),
+    closureProcessRow_: (_, row, who) => {
+      sends.push(who);
+      rows[row - 2][2] = 'Emailed 1';
+    }
+  });
+  vm.runInContext(script, context);
+  const request = {
+    row: 2, date: '2030-02-10', reason: 'Ice',
+    version: context.qfpDigest_(JSON.stringify(rows[0].map(String)))
+  };
+  const reviewed = context.qfpClosurePreview_(request);
+  assert.equal(rows[0][1], 'Snow');
+  assert.equal(audits.length, 0);
+  assert.equal(sends.length, 0);
+  assert.throws(() => context.qfpClosureSave_({ ...request, confirmation: reviewed.confirmation }), /disabled/);
+  config.set('ENABLE_CLOSURE_EMAILS', 'true');
+  groups = [{ email: 'another@example.invalid', roles: ['Shift'] }];
+  assert.throws(() => context.qfpClosureSave_({ ...request, confirmation: reviewed.confirmation }), /recipients changed/);
+  const fresh = context.qfpClosurePreview_(request);
+  assert.equal(context.qfpClosureSave_({ ...request, confirmation: fresh.confirmation }).notification, 'Emailed 1');
+  assert.equal(sends.length, 1);
+  assert.equal(sends[0].groups[0].email, 'another@example.invalid');
+  assert.throws(() => context.qfpClosurePreview_({
+    ...request, version: context.qfpDigest_(JSON.stringify(rows[0].map(String)))
+  }), /notification history/);
 });

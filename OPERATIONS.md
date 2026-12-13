@@ -12,7 +12,7 @@ The development branch includes the GitHub Pages frontend, an independent Apps S
 
 ## Which live workflows still need integration
 
-The production Apps Script projects and trigger definitions are absent from this repository. Before enabling form writes, verify that the existing responses and installable triggers can be reached by Apps Script's form submissions from a staging deployment. Verify cancellations, confirmations, supervisor and GAH reminders, contact updates and manual attendance against staging Forms and Sheets. Public data access allowed several header checks, but the Volunteers tab did not return a usable header.
+The pantry supplied the master script, closure mailer, and an older Apps Script calendar view privately. The source and recipient lists remain outside this public repository. The closure workflow uses the supplied mailer after applying the [closure integration instructions](apps-script/CLOSURE-INTEGRATION.md). Before enabling form writes, verify that the existing responses and installable triggers can be reached by Apps Script's form submissions from a staging deployment. Verify cancellations, confirmations, supervisor and GAH reminders, contact updates and manual attendance against staging Forms and Sheets. Public data access allowed several header checks, but the Volunteers tab did not return a usable header.
 
 The remaining task interfaces depend on the existing automation or a confirmed data contract. Obtain the original Apps Script project files and installable trigger inventory for:
 
@@ -21,13 +21,13 @@ The remaining task interfaces depend on the existing automation or a confirmed d
 - One-time bag packing substitutions, dated GAH drivers and helper edits, and how exceptions affect reminders.
 - Hours corrections and reporting formulas, including the relationship between sign-in events and calculated Hours.
 - Opt-out application and bulk recipient selection, preview, confirmation, and duplicate protection.
-- Closure recipient selection, preview and notification deduplication. Form and spreadsheet edits made programmatically must use an explicit integration path for closure emails. Apps Script `onEdit` does not fire from these edits.
+- Verification of the closure integration in a private staging copy and on a phone.
 
 Before relying on access on either physical device, check the actual Windows launch configuration and iPad browser/profile. The kiosk screensaver setup is not implemented in `portal.html` in this checkout. The existing `attract.html` file was left in place, and the physical screensaver path and return-to-portal behavior need a device test.
 
 ## Stage the service and site
 
-1. Use copies or sanitized test worksheets with the existing tab names and positions. Open a **standalone** Apps Script project owned by the pantry and set its project time zone to America/New_York. Copy `Code.gs`, `Operations.gs`, and `appsscript.json` into it. Keep the existing pantry Apps Script projects and triggers in place.
+1. Use copies or sanitized test worksheets with the existing tab names and positions. For the full workflow, use the private staging copy of the bound script and follow the [closure integration instructions](apps-script/CLOSURE-INTEGRATION.md). For a standalone staging smoke test, add `Code.gs`, `Operations.gs`, `Closures.gs`, and `appsscript.json`, and add `function doPost(e) { return qfpOpsDoPost(e); }`. Closure email is available only in the integrated bound project. Keep the existing production projects and triggers in place.
 2. In the staging master spreadsheet, create `Administrators` with row 1 exactly `Name`, `Google Email`, `Active`. Use a checkbox or `TRUE` in Active. Create `Operations Activity` with row 1 exactly `When`, `Administrator`, `Task`, `Operation`, `Row`, `Before`, `After`, `ID`. Keep these sheets under the pantry's existing data access controls. The activity log may contain earlier contact information.
 3. Add the following under Apps Script **Project Settings → Script properties**.
 

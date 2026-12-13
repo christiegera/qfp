@@ -14,7 +14,7 @@ const QFP_SCOPES = {
   attendance: Object.keys(QFP_SHEETS)
 };
 
-function doPost(event) {
+function qfpOpsDoPost(event) {
   try {
     const request = JSON.parse(event.postData.contents);
     return qfpJson_({ ok: true, data: qfpDispatch_(request) });
@@ -41,7 +41,7 @@ function qfpProperties_() {
   return PropertiesService.getScriptProperties();
 }
 
-function qfpSheet_(property, name) {
+function qfpOpsSheet_(property, name) {
   const id = qfpProperties_().getProperty(property);
   if (!id) qfpFail_('setup', 'A pantry data source is not configured.');
   const sheet = SpreadsheetApp.openById(id).getSheetByName(name);
@@ -50,7 +50,7 @@ function qfpSheet_(property, name) {
 }
 
 function qfpRows_(name) {
-  return qfpSheet_('MASTER_ID', name).getDataRange().getDisplayValues();
+  return qfpOpsSheet_('MASTER_ID', name).getDataRange().getDisplayValues();
 }
 
 function qfpDigest_(value) {
