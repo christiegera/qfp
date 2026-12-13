@@ -24,13 +24,17 @@
     <div id="workspace" hidden>
       <nav id="tasks" aria-label="Pantry tasks"></nav>
       <section aria-labelledby="title">
-        <h2 id="title"></h2>
+        <h2 id="title" tabindex="-1"></h2>
         <p id="guidance"></p>
-        <form id="search" class="toolbar" hidden>
-          <label>Find a record <input type="search" id="query"></label>
-          <button>Search</button>
-          <button id="add" type="button" hidden>Add record</button>
-        </form>
+        <button id="add" type="button" hidden></button>
+        <details id="search-panel" hidden>
+          <summary id="search-label">Search</summary>
+          <form id="search" class="toolbar">
+            <input type="search" id="query" aria-labelledby="search-label">
+            <button>Search</button>
+            <button id="clear-search" type="button">Clear search</button>
+          </form>
+        </details>
         <div id="records"></div>
         <div id="pagination" class="toolbar" hidden>
           <button id="prev" type="button">Previous</button>

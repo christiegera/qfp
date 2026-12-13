@@ -1,7 +1,7 @@
 'use strict';
 
 const tasks = {
-  scheduling: 'Volunteer scheduling', directory: 'Volunteer directory', applications: 'Applications',
+  home: 'Start here', scheduling: 'Volunteer scheduling', directory: 'Volunteer directory', applications: 'Applications',
   bags: 'Bag packing', drivers: 'GAH drivers', helpers: 'GAH helpers', supervisors: 'Supervisors',
   hours: 'Volunteer hours', communications: 'Communications and opt-outs', closures: 'Closures',
   menu: 'Weekly menu', announcements: 'Announcements', drives: 'Food drives', fund: 'Fundraising',
@@ -20,7 +20,7 @@ const guidance = {
 const byId = id => document.getElementById(id);
 const status = byId('status');
 let googleToken = '';
-let currentTask = 'scheduling';
+let currentTask = 'home';
 let offset = 0;
 let latest = 0;
 let recordToEdit;
@@ -86,14 +86,29 @@ for (const [task, name] of Object.entries(tasks)) {
   const button = document.createElement('button');
   button.textContent = name;
   button.dataset.task = task;
-  button.onclick = () => {
-    currentTask = task;
-    offset = 0;
-    byId('query').value = '';
-    load();
-  };
+  button.onclick = () => openTask(task);
   byId('tasks').append(button);
 }
+
+function openTask(task) {
+  currentTask = task;
+  offset = 0;
+  byId('query').value = '';
+  byId('search-panel').open = false;
+  load();
+  byId('title').focus();
+}
+
+const addLabels = { menu:'Add menu item', announcements:'Add announcement', drives:'Add food drive' };
+const editLabels = {
+  menu:'Edit menu item', announcements:'Edit announcement', drives:'Edit food drive',
+  supervisors:'Edit supervisor assignment', bags:'Edit bag-packing assignment',
+  drivers:'Edit driver assignment', fund:'Update amount raised'
+};
+const searchLabels = {
+  closures:'Search closures', scheduling:'Search volunteer shifts', directory:'Search volunteers',
+  menu:'Search menu items', announcements:'Search announcements'
+};
 
 async function load() {
   const revision = ++latest;
@@ -104,11 +119,23 @@ async function load() {
   byId('title').textContent = tasks[task];
   byId('guidance').textContent = guidance[task] || '';
   byId('pagination').hidden = true;
-  byId('search').hidden = ['history', 'previews'].includes(task);
+  byId('search-panel').hidden = ['home', 'history', 'previews'].includes(task);
+  byId('search-label').textContent = searchLabels[task] || 'Search ' + tasks[task].toLowerCase();
   byId('add').hidden = true;
   for (const item of byId('tasks').children) {
     if (item.dataset.task === task) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
+  }
+  if (task === 'home') {
+    byId('title').textContent = 'What do you need to do?';
+    const shortcuts = document.createElement('div');
+    shortcuts.className = 'shortcuts';
+    for (const [destination, label] of [
+      ['closures', 'Close the pantry'], ['menu', 'Update the weekly menu'],
+      ['announcements', 'Post an announcement'], ['scheduling', 'See upcoming shifts']
+    ]) shortcuts.append(actionButton(label, () => openTask(destination)));
+    records.append(shortcuts);
+    return;
   }
   if (task === 'previews') {
     for (const [file, label] of [['board', 'Open smart board preview'], ['portal', 'Open kiosk preview']]) {
@@ -128,7 +155,7 @@ async function load() {
   try {
     const result = await admin('adminRead', { task, offset, query: byId('query').value });
     if (revision !== latest) return;
-    status.textContent = !result.rows.length ? 'No records found.' :
+    status.textContent = !result.rows.length ? (byId('query').value ? 'No matches. Try a different search or clear it.' : 'There are no entries yet.') :
       result.valid === false ? 'The sheet layout needs review. Editing is disabled.' :
       !result.editable.length && !['history', 'closures'].includes(task) ? 'Available for review only.' : '';
     if (task === 'closures' && result.valid) {
@@ -137,7 +164,7 @@ async function load() {
       byId('add').onclick = () => editClosure(null);
     } else {
       byId('add').hidden = !result.create;
-      byId('add').textContent = 'Add record';
+      byId('add').textContent = addLabels[task] || 'Add entry';
       byId('add').onclick = () => edit(null, result);
     }
     byId('pagination').hidden = !offset && !(result.total > 30);
@@ -157,7 +184,7 @@ async function load() {
       });
       article.append(details);
       if (task === 'closures' && result.valid) article.append(actionButton('Manage closure', () => editClosure(record)));
-      if (result.editable.length) article.append(actionButton('Edit record', () => edit(record, result)));
+      if (result.editable.length) article.append(actionButton(editLabels[task] || 'Edit details', () => edit(record, result)));
       if (task === 'history' && record.values[3] === 'Saved') {
         article.append(actionButton('Undo edit', async event => {
           if (!window.confirm('Undo this edit?')) return;
@@ -183,7 +210,7 @@ function edit(record, result) {
   recordToEdit = record;
   labelsToEdit = result.labels;
   columnsToEdit = result.editable;
-  byId('edit-title').textContent = record ? 'Edit record' : 'Add record';
+  byId('edit-title').textContent = record ? (editLabels[currentTask] || 'Edit details') : (addLabels[currentTask] || 'Add entry');
   byId('fields').replaceChildren();
   byId('edit-status').textContent = '';
   for (const index of columnsToEdit) {
@@ -219,6 +246,7 @@ byId('edit').onsubmit = async event => {
   finally { button.disabled = false; }
 };
 byId('search').onsubmit = event => { event.preventDefault(); offset = 0; load(); };
+byId('clear-search').onclick = () => { byId('query').value = ''; offset = 0; load(); };
 byId('prev').onclick = () => { offset -= 30; load(); };
 byId('next').onclick = () => { offset += 30; load(); };
 

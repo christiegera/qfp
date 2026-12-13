@@ -30,3 +30,9 @@ textarea { resize: vertical; }
   #workspace { grid-template-columns: 1fr; }
   nav { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+.shortcuts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: .75rem; }
+.shortcuts button { min-height: 60px; text-align: left; }
+#add { background: #963c12; color: #fff; margin-bottom: .6rem; }
+#search-panel { margin: .25rem 0 .75rem; }
+#search-panel summary { cursor: pointer; padding: .6rem 0; }
+#records article { background: #fffaf5; border: 1px solid #eaded2; border-radius: .5rem; padding: .8rem; margin: .6rem 0; }
