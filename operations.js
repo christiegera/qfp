@@ -82,13 +82,30 @@ byId('login').onclick = () => {
 };
 
 byId('logout').onclick = () => signedOut('Signed out.');
-for (const [task, name] of Object.entries(tasks)) {
-  const button = document.createElement('button');
-  button.textContent = name;
-  button.dataset.task = task;
-  button.onclick = () => openTask(task);
-  byId('tasks').append(button);
+const taskGroups = {
+  Overview: ['home', 'closures', 'history'],
+  Volunteers: ['scheduling', 'directory', 'applications', 'supervisors', 'hours', 'communications'],
+  'Food and pickups': ['bags', 'drivers', 'helpers', 'menu', 'drives', 'fund'],
+  Displays: ['announcements', 'previews']
+};
+for (const [label, keys] of Object.entries(taskGroups)) {
+  const group = document.createElement('div');
+  group.className = 'task-group';
+  const heading = document.createElement('h2');
+  heading.textContent = label;
+  group.append(heading);
+  const options = document.createElement('optgroup');
+  options.label = label;
+  for (const task of keys) {
+    const button = actionButton(tasks[task], () => openTask(task));
+    button.dataset.task = task;
+    group.append(button);
+    options.append(new Option(tasks[task], task));
+  }
+  byId('tasks').append(group);
+  byId('task-select').append(options);
 }
+byId('task-select').onchange = event => openTask(event.target.value);
 
 function openTask(task) {
   currentTask = task;
@@ -122,7 +139,8 @@ async function load() {
   byId('search-panel').hidden = ['home', 'history', 'previews'].includes(task);
   byId('search-label').textContent = searchLabels[task] || 'Search ' + tasks[task].toLowerCase();
   byId('add').hidden = true;
-  for (const item of byId('tasks').children) {
+  byId('task-select').value = task;
+  for (const item of byId('tasks').querySelectorAll('[data-task]')) {
     if (item.dataset.task === task) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   }
