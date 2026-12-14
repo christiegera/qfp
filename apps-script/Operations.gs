@@ -71,6 +71,14 @@ function qfpTask_(task) {
   const columns = expected.length || sheet.getLastColumn();
   const labels = header && columns ? sheet.getRange(header, 1, 1, columns).getDisplayValues()[0] :
     Array.from({ length: columns }, (_, index) => 'Column ' + (index + 1));
+  if (task === 'directory') {
+    // The existing kiosk writes the current phone to D and email to E.
+    const keys = labels.map(label => label.toLowerCase().replace(/[^a-z]/g, ''));
+    const valid = ['first', 'firstname'].includes(keys[0]) && ['last', 'lastname'].includes(keys[1]) &&
+      ['phone', 'cell', 'cellphone', 'mobilephone', 'phonenumber', 'cellnumber'].includes(keys[3]) &&
+      ['email', 'emailaddress'].includes(keys[4]);
+    return { sheet, header, labels, columns, editable: valid ? [3, 4] : [], create: false, valid };
+  }
   const valid = expected.every((value, index) => labels[index].trim().toLowerCase() === value.toLowerCase());
   return { sheet, header, labels, columns, editable: valid ? editable : [], create: valid && !!create, valid };
 }
@@ -160,6 +168,16 @@ function qfpAdminSave_(request, actor) {
 }
 
 function qfpTaskValue_(task, column, value) {
+  if (task === 'directory') {
+    const contact = value.trim();
+    if (column === 4 && contact && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact) && !/^(none|no email|n\/a|na)$/i.test(contact)) {
+      qfpFail_('email', 'Enter a valid email address or leave it blank.');
+    }
+    if (column === 3 && contact && !/^[+()0-9. x-]+$/i.test(contact) && !/^(none|n\/a|na)$/i.test(contact)) {
+      qfpFail_('phone', 'Enter a phone number or leave it blank.');
+    }
+    return contact;
+  }
   if (task === 'fund') {
     if (value === '') return '';
     const amount = Number(value.replace(/[$,]/g, ''));

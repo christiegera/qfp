@@ -120,7 +120,7 @@ const addLabels = { menu:'Add menu item', announcements:'Add announcement', driv
 const editLabels = {
   menu:'Edit menu item', announcements:'Edit announcement', drives:'Edit food drive',
   supervisors:'Edit supervisor assignment', bags:'Edit bag-packing assignment',
-  drivers:'Edit driver assignment', fund:'Update amount raised'
+  directory:'Edit contact information', drivers:'Edit driver assignment', fund:'Update amount raised'
 };
 const searchLabels = {
   closures:'Search closures', scheduling:'Search volunteer shifts', directory:'Search volunteers',

@@ -335,13 +335,6 @@
 (function(){
   'use strict';
 
-  var SPREADSHEET_ID = '1q1S4UHYOxME7j8E0EQmKNHh_P3ldmvk3YfeAqlLmGug';
-  var CLOSURES_SHEET = 'Closures';   // name of the tab listing closed dates (column A = date, column B = holiday)
-  // Always closed, even if the Closures tab is missing. Add more on the Closures tab, not here.
-  var DEFAULT_CLOSURES = {
-    '2026-12-24':"Christmas Eve", '2026-12-25':"Christmas",
-    '2026-12-31':"New Year's Eve", '2027-01-01':"New Year's Day"
-  };
   var E = { first:'entry.871319408', last:'entry.1622497140', email:'entry.1333360871', phone:'entry.747210424', date:'entry.579980168' };
   var MAX_SLOTS = 5;
   var HISTORY_MONTHS = 3;   // how many past months stay on the calendar so people can look back
@@ -360,57 +353,24 @@
   var tray = document.getElementById('tray');
   var overlay = document.getElementById('overlay');
 
-  function sheetCsvUrl(name){ return 'https://docs.google.com/spreadsheets/d/'+SPREADSHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(name); }
-
   function loadData(){
-    var closuresReq = fetch(sheetCsvUrl(CLOSURES_SHEET))
-      .then(function(r){ return r.ok ? r.text() : ''; })
-      .catch(function(){ return ''; });
-    Promise.all([QFP.request('calendar'), closuresReq]).then(function(res){
-      supervisorsData = res[0].supervisors;
-      signupsData = res[0].signups;
-      rosterVisible = res[0].roster;
+    QFP.request('calendar').then(function(result){
+      supervisorsData = result.supervisors;
+      signupsData = result.signups;
+      rosterVisible = result.roster;
       document.getElementById('swMine').hidden = !rosterVisible;
       document.getElementById('swCancel').hidden = false;
       QFP.controls(document.getElementById('calendarAccess'), 'attendance', rosterVisible);
-      loadClosures(res[1]);
+      closures = {};
+      result.closures.forEach(function(row){
+        var date = toLocalDate(row[0]);
+        if (!isNaN(date)) closures[keyOf(date)] = row[1];
+      });
       init();
     }).catch(function(){
       QFP.controls(document.getElementById('calendarAccess'), 'attendance', QFP.hasToken());
       grid.textContent = 'The shift calendar could not load. Please reload to try again.';
     });
-  }
-
-  // Closed dates = the built-in list plus anything on the Closures tab.
-  // The tab is only used if its first column header is "Date", so a missing tab can't be mistaken for another one.
-  function loadClosures(text){
-    closures = {};
-    Object.keys(DEFAULT_CLOSURES).forEach(function(k){ closures[k] = DEFAULT_CLOSURES[k]; });
-    if(!text) return;
-    var rows = parseCSV(text);
-    if(!rows.length || (rows[0][0]||'').trim().toLowerCase() !== 'date') return;
-    rows.slice(1).forEach(function(r){
-      var d = toLocalDate(r[0]); if(isNaN(d)) return;
-      closures[keyOf(d)] = (r[1]||'').trim() || 'Closed';
-    });
-  }
-
-  function parseCSV(text){
-    var rows=[], row=[], cur='', q=false;
-    for(var i=0;i<text.length;i++){
-      var c=text[i];
-      if(q){
-        if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; }
-        else cur+=c;
-      } else {
-        if(c==='"') q=true;
-        else if(c===','){ row.push(cur); cur=''; }
-        else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n')i++; row.push(cur); rows.push(row); row=[]; cur=''; }
-        else cur+=c;
-      }
-    }
-    if(cur!==''||row.length){ row.push(cur); rows.push(row); }
-    return rows.filter(function(r){ return r.some(function(c){ return (c||'').trim(); }); });
   }
 
   var DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];

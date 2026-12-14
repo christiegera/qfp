@@ -7,7 +7,7 @@ The development branch includes the GitHub Pages frontend, an independent Apps S
 - The public signup calendar receives counts and generic reservations. Volunteer and kiosk sessions receive first names and last initials. Self-cancellation uses the existing contact confirmation, with verification performed in Apps Script. Coordinator cancellation uses a separate server-validated code.
 - The check-in URL continues to work on personal devices, including links from GAH reminder emails. The two physical devices each have a one-time setup code. The browser stores a revocable session in its persistent profile. Tokens expire after two years. A coordinator session lasts 30 minutes.
 - The Operations Center uses Google Identity Services and verifies Google's token, verified email and the current spreadsheet allowlist on each administrative request. Existing task readers expose scheduling, applications, directory, attendance, GAH, closures and opt-outs for review.
-- Administrative edits cover existing supervisor assignments and recurring group reservations, recurring bag packing and backup assignments, recurring GAH drivers, menus, announcements, food drives and the fundraising amount. Edits check for concurrent changes and formulas in the affected cells. The activity log records pending and completed changes, and undo verifies the current row before restoring values.
+- Administrative edits cover volunteer phone and email, existing supervisor assignments and recurring group reservations, recurring bag packing and backup assignments, recurring GAH drivers, menus, announcements, food drives and the fundraising amount. Edits check for concurrent changes and formulas in the affected cells. The activity log records pending and completed changes, and undo verifies the current row before restoring values.
 - The board and kiosk preview links exercise the actual display pages with isolated fixture data. Check-in previews never submit attendance. The `testdate` mode also uses samples and does not write attendance or populate the device attendance cache.
 
 ## Which live workflows still need integration
@@ -17,7 +17,7 @@ The pantry supplied the master script, closure mailer, and an older Apps Script 
 The remaining task interfaces depend on the existing automation or a confirmed data contract. Obtain the original Apps Script project files and installable trigger inventory for:
 
 - The signup and cancellation update rules, group-reservation exceptions and notification behavior.
-- Directory matching and contact updates, including the Volunteers header and any generated columns.
+- Verify the Volunteers header in staging and test contact updates alongside the existing kiosk contact-update workflow.
 - One-time bag packing substitutions, dated GAH drivers and helper edits, and how exceptions affect reminders.
 - Hours corrections and reporting formulas, including the relationship between sign-in events and calculated Hours.
 - Opt-out application and bulk recipient selection, preview, confirmation, and duplicate protection.
@@ -61,3 +61,13 @@ For immediate service containment, set `ENABLE_FORM_WRITES=false` and disable or
 ## Remaining privacy limits
 
 The pantry's spreadsheet sharing and existing Form URLs are unchanged. Some worksheets may be downloadable directly, outside the website. The workflow protects ordinary website visibility and does not make those source worksheets private. The shared volunteer code is intended for trusted volunteers. Authorized attendance clients need operational contact data for existing sign-in and contact-update workflows.
+
+## Exercise the write workflows locally
+
+Run `node --test tests/*.test.cjs` to exercise the actual Apps Script request dispatcher
+against isolated worksheet data. The integration tests cover closure preview and confirmation,
+calendar updates and removal, the test outbox, menu saves, stale edits, and activity undo.
+Google identity, spreadsheets, and mail are replaced by local adapters. Test outbox entries are
+captured in memory. This verifies application behavior before deployment to a private Google
+staging project, where Google sign-in, Sheets behavior, and the legacy Gmail mailer still need a
+test with staging accounts and data.

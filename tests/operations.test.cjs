@@ -13,6 +13,7 @@ function fixture() {
     ['DIRECTORY_KEY', 'fixture-directory']
   ]);
   const sheets = {
+    Closures: [['Date', 'Holiday', 'Emailed'], ['2099-05-05', 'Weather', 'Private delivery info']],
     Supervisors: [['Day', 'Group', 'Supervisor'], ['Monday', 'Fixture Group', 'Fixture Supervisor']],
     Signups: [
       ['Timestamp', 'First Name', 'Last Name', 'Email', 'Phone number', 'Shift Date', 'Column 1', 'Column 2'],
@@ -61,6 +62,8 @@ test('calendar redacts identities for the public and returns initials for volunt
   const { dispatch } = fixture();
   const calendar = dispatch({ action: 'calendar' });
   assert.equal(calendar.roster, false);
+  assert.equal(calendar.closures[0].join(' / '), '2099-05-05 / Weather');
+  assert.doesNotMatch(JSON.stringify(calendar), /Private delivery info/);
   assert.equal(calendar.signups[1][1], '');
   assert.equal(calendar.supervisors[1][1], 'Group reservation');
   assert.doesNotMatch(JSON.stringify(calendar), /Fixture|example\.invalid|2155550100/);

@@ -123,7 +123,12 @@ function qfpCalendar_(request) {
     if (!index) return ['Timestamp', 'First', 'Initial', 'Email', 'Phone', 'Date', 'Reason', 'Status'];
     return ['', roster ? row[1] : '', roster ? String(row[2] || '').charAt(0) : '', '', '', row[5], '', String(row[7] || '').trim() === 'Cancelled' ? 'Cancelled' : ''];
   });
-  return { roster, supervisors, signups };
+  const closureRows = qfpRows_('Closures');
+  if (String(closureRows[0]?.[0]).trim().toLowerCase() !== 'date') {
+    qfpFail_('setup', 'The closure calendar is not configured.');
+  }
+  const closures = closureRows.slice(1).filter(row => row[0]).map(row => [row[0], row[1] || 'Closed']);
+  return { roster, supervisors, signups, closures };
 }
 
 function qfpCsv_(rows) {
