@@ -13,3 +13,10 @@
 .qfp-access button { background: #a64011; color: white; border: 0; border-radius: .4rem; cursor: pointer; }
 .qfp-access p:empty { display: none; }
 [qfp-protected][hidden], #qfp-gate[hidden] { display: none !important; }
+
+.qfp-personal-form { display: grid; gap: .9rem; max-width: 30rem; margin: 1rem 0; }
+.qfp-personal-form label { display: grid; gap: .3rem; font-weight: 600; }
+.qfp-personal-form input, .qfp-personal-form button { min-height: 44px; font: inherit; padding: .5rem .7rem; }
+.qfp-personal-form button { background: #a64011; color: #fff; border: 0; border-radius: .4rem; cursor: pointer; }
+.qfp-personal-form button + button { margin-left: .5rem; }
+.qfp-personal-form p:empty { display: none; }

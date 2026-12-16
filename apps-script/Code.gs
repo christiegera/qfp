@@ -11,7 +11,7 @@ const QFP_SHEETS = {
 };
 const QFP_SCOPES = {
   board: ['502386465', '1435555973', '1531693386', '1136888994'],
-  attendance: Object.keys(QFP_SHEETS)
+  kiosk: Object.keys(QFP_SHEETS)
 };
 
 function doPost(event) {
@@ -81,8 +81,9 @@ function qfpSession_(token) {
 
 function qfpCan_(request, scope) {
   const session = qfpSession_(request.token);
-  return !!session && (scope === 'board' ? session.role === 'board' :
-    scope === 'attendance' && ['volunteer', 'kiosk'].includes(session.role));
+  if (!session) return false;
+  if (scope === 'attendance') return ['volunteer', 'kiosk'].includes(session.role);
+  return ['board', 'kiosk'].includes(scope) && session.role === scope;
 }
 
 function qfpRequire_(request, scope) {
@@ -166,7 +167,9 @@ function qfpDispatch_(request) {
     case 'forget':
       if (qfpSession_(request.token)) qfpProperties_().deleteProperty(qfpTokenKey_(request.token));
       return {};
-    case 'session': qfpRequire_(request, request.scope); return {};
+    case 'session':
+      qfpRequire_(request, request.scope);
+      return { kiosk: qfpCan_(request, 'kiosk') };
     case 'calendar': return qfpCalendar_(request);
     case 'handbook':
       qfpRequire_(request, 'attendance');
@@ -176,12 +179,14 @@ function qfpDispatch_(request) {
       return qfpPrivateHandbook_();
     case 'csv':
       qfpRequire_(request, request.scope);
-      if (!QFP_SCOPES[request.scope].includes(request.sheet)) qfpFail_('locked', 'That data is unavailable.');
+      if (!QFP_SCOPES[request.scope]?.includes(request.sheet)) qfpFail_('locked', 'That data is unavailable.');
       return qfpCsv_(qfpRows_(QFP_SHEETS[request.sheet]));
     case 'attendanceWrite':
+      qfpRequire_(request, 'kiosk');
+      return qfpAttendanceForm_(request.fields);
+    case 'personalAttendance':
       qfpRequire_(request, 'attendance');
-      return qfpForm_('ATTENDANCE_FORM_URL', request.fields,
-        ['entry.164624243', 'entry.998393206', 'entry.1969595392', 'entry.1477145411', 'entry.699347849', 'entry.1207670877', 'entry.1229588030']);
+      return qfpPersonalAttendance_(request);
     case 'ownShiftDirectory':
       qfpRequire_(request, 'attendance');
       return qfpMineDirectory_();
@@ -254,4 +259,47 @@ function qfpCancel_(request) {
   }
   return qfpForm_('CANCEL_FORM_URL', fields,
     ['entry.1622622794', 'entry.1525182418', 'entry.1096350806', 'entry.1674683080', 'entry.989245482', 'entry.2072131143']);
+}
+
+function qfpAttendanceForm_(fields) {
+  return qfpForm_('ATTENDANCE_FORM_URL', fields,
+    ['entry.164624243', 'entry.998393206', 'entry.1969595392', 'entry.1477145411', 'entry.699347849', 'entry.1207670877', 'entry.1229588030']);
+}
+
+function qfpPersonalAttendance_(request) {
+  const normalize = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
+  const phone = value => String(value || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
+  const first = normalize(request.first);
+  const last = normalize(request.last);
+  const contact = normalize(request.contact);
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
+  if (!first || !last || !contact || !['In', 'Out'].includes(request.direction) ||
+      (!email && (!/^[+()0-9 .-]+$/.test(contact) || phone(contact).length !== 10))) {
+    qfpFail_('details', 'Enter your name and the email address or full phone number you gave the pantry.');
+  }
+  const cache = CacheService.getScriptCache();
+  const attemptsKey = 'personal-attendance:' + qfpDigest_(request.token);
+  const attempts = Number(cache.get(attemptsKey) || 0);
+  if (attempts >= 10) qfpFail_('wait', 'Too many attempts. Try again in five minutes.');
+  const matches = row => normalize(row[0]) === first && normalize(row[1]) === last &&
+    (email ? normalize(row[2]) === contact : row.slice(3).some(number => phone(number) === phone(contact)));
+  const directory = qfpRows_('Volunteers').slice(2).map(row => [row[0], row[1], row[4], row[3], row[2]]);
+  const person = directory.find(matches) ||
+    qfpRows_('Signups').slice(1).filter(row => String(row[7]).trim() !== 'Cancelled')
+      .map(row => [row[1], row[2], row[3], row[4]]).find(matches);
+  if (!person) {
+    cache.put(attemptsKey, String(attempts + 1), 300);
+    qfpFail_('details', 'We could not match those details. Check what you gave the pantry or ask your coordinator.');
+  }
+  cache.remove(attemptsKey);
+  const date = Utilities.formatDate(new Date(), QFP_TIME_ZONE, 'yyyy-MM-dd');
+  const [year, month, day] = date.split('-');
+  return qfpAttendanceForm_({
+    'entry.164624243': person[0], 'entry.998393206': person[1],
+    'entry.1969595392': /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(person[2]) ? person[2] : '',
+    'entry.1477145411': person[3] || person[4] || '',
+    'entry.699347849': date, 'entry.699347849_year': year,
+    'entry.699347849_month': String(Number(month)), 'entry.699347849_day': String(Number(day)),
+    'entry.1207670877': 'personal check-in', 'entry.1229588030': request.direction
+  });
 }

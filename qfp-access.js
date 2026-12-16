@@ -75,7 +75,7 @@
     });
   }
 
-  async function gate(scope, start) {
+  async function gate(scope, start, personal) {
     const panel = document.getElementById('qfp-gate');
     const content = document.getElementById('qfp-protected');
     if (preview) {
@@ -86,10 +86,14 @@
     }
     try {
       if (!token) throw new Error('Enter the pantry access code to continue.');
-      await request('session', { scope });
+      const session = await request('session', { scope });
       panel.hidden = true;
-      content.hidden = false;
-      start();
+      if (personal && !session.kiosk) {
+        personal();
+      } else {
+        content.hidden = false;
+        start();
+      }
     } catch (error) {
       message(panel, error.message);
       controls(panel, scope, false);

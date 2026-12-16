@@ -20,9 +20,12 @@ function fixture() {
       ['', 'Fixture Person', 'Sample', 'fixture@example.invalid', '2155550100', '2099-05-04', '', ''],
       ['', 'Cancelled', 'Sample', 'other@example.invalid', '', '2099-05-04', '', 'Cancelled']
     ],
+    Volunteers: [['Directory'], ['First Name', 'Last Name', 'Home Phone', 'Cell Phone', 'Email'],
+      ['Fixture Person', 'Sample', '', '215-555-0100', 'fixture@example.invalid']],
     Administrators: [['Name', 'Google Email', 'Active'], ['Fixture Admin', 'admin@example.invalid', 'TRUE']]
   };
   const cache = new Map();
+  const submissions = [];
   const context = vm.createContext({
     Utilities: {
       DigestAlgorithm: { SHA_256:'sha256' },
@@ -45,7 +48,11 @@ function fixture() {
         getDataRange: () => ({ getDisplayValues: () => structuredClone(sheets[name]) })
       }) };
     } },
-    UrlFetchApp: { fetch: url => {
+    UrlFetchApp: { fetch: (url, options) => {
+      if (url === 'https://docs.google.com/forms/d/e/fixture/formResponse') {
+        submissions.push(options.payload);
+        return { getResponseCode: () => 200 };
+      }
       const details = url.startsWith('https://oauth2.googleapis.com/') ? { aud: 'fixture-client' } :
         url.startsWith('https://openidconnect.googleapis.com/') ? { email: 'admin@example.invalid', email_verified: true } : null;
       assert.ok(details, 'Fixture must not call a real form');
@@ -56,7 +63,7 @@ function fixture() {
     vm.runInContext(readFileSync(join(__dirname, '../apps-script', file), 'utf8'), context, { filename: file });
   }
   context.qfpPrivateHandbook_ = () => ({ contacts: "Fictional contact details" });
-  return { dispatch: context.qfpDispatch_, config, sheets };
+  return { dispatch: context.qfpDispatch_, config, sheets, submissions };
 }
 
 test('calendar redacts identities for the public and returns initials for volunteers', () => {
@@ -98,7 +105,8 @@ test('self-cancellation returns matching dates only and the write switch blocks 
   const [shift] = dispatch({ action:'ownShifts', token, person:person.key, proof:'0100' });
   assert.equal(shift.date, '2099-05-04');
   assert.throws(() => dispatch({ action:'cancelShift', token, person:person.key, proof:'0100', row:shift.row }), /read-only testing/);
-  assert.throws(() => dispatch({ action:'attendanceWrite', token }), /read-only testing/);
+  const kiosk = dispatch({ action:'unlock', scope:'attendance', code:'fixture-kiosk' });
+  assert.throws(() => dispatch({ action:'attendanceWrite', token:kiosk.token }), /read-only testing/);
   assert.throws(() => dispatch({ action:'signup' }), /read-only testing/);
 });
 
@@ -116,13 +124,35 @@ test('public visitors and board devices cannot access restricted handbook conten
 test('attendance requires a session and kiosk enrollment is single-use', () => {
   const { dispatch, sheets } = fixture();
   sheets['Volunteer Shift Sign-in'] = [['First Name', 'Action'], ['Fictional Volunteer', 'In']];
-  const attendance = { action: 'csv', scope: 'attendance', sheet: '3407479' };
+  const attendance = { action: 'csv', scope: 'kiosk', sheet: '3407479' };
   assert.throws(() => dispatch(attendance), /access code/);
   const kiosk = dispatch({ action: 'unlock', scope: 'attendance', code: 'fixture-kiosk' });
   assert.throws(() => dispatch({ action: 'unlock', scope: 'attendance', code: 'fixture-kiosk' }), /did not match/);
   assert.match(dispatch({ ...attendance, token: kiosk.token }), /Fictional Volunteer/);
   const volunteer = dispatch({ action: 'unlock', scope: 'attendance', code: 'fixture-volunteer' });
-  assert.match(dispatch({ ...attendance, token: volunteer.token }), /Fictional Volunteer/);
+  assert.throws(() => dispatch({ ...attendance, token: volunteer.token }), /access code/);
+  assert.throws(() => dispatch({ ...attendance, scope: 'attendance', token: volunteer.token }), /unavailable/);
+  assert.throws(() => dispatch({ action: 'attendanceWrite', token: volunteer.token }), /access code/);
   dispatch({ action: 'forget', token: kiosk.token });
   assert.throws(() => dispatch({ ...attendance, token: kiosk.token }), /access code/);
+});
+
+test('a volunteer can submit their own check-in or check-out without fetching attendance', () => {
+  const { dispatch, config, submissions } = fixture();
+  config.set('ENABLE_FORM_WRITES', 'true');
+  config.set('ATTENDANCE_FORM_URL', 'https://docs.google.com/forms/d/e/fixture/formResponse');
+  const request = {
+    action: 'personalAttendance', first: 'Fixture Person', last: 'Sample',
+    contact: 'fixture@example.invalid', direction: 'In'
+  };
+  assert.throws(() => dispatch(request), /access code/);
+  const { token } = dispatch({ action: 'unlock', scope: 'attendance', code: 'fixture-volunteer' });
+  assert.equal(dispatch({ action: 'session', scope: 'attendance', token }).kiosk, false);
+  assert.throws(() => dispatch({ ...request, token, contact: 'other@example.invalid' }), /could not match/);
+  assert.equal(Object.keys(dispatch({ ...request, token })).length, 0);
+  assert.equal(Object.keys(dispatch({ ...request, token, contact: '(215) 555-0100', direction: 'Out' })).length, 0);
+  assert.equal(submissions.length, 2);
+  assert.equal(submissions[0]['entry.164624243'], 'Fixture Person');
+  assert.equal(submissions[0]['entry.1969595392'], 'fixture@example.invalid');
+  assert.deepEqual(submissions.map(payload => payload['entry.1229588030']), ['In', 'Out']);
 });

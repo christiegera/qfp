@@ -177,7 +177,26 @@
   <script src="qfp-access.js"></script>
 </head>
 <body>
-<section id="qfp-gate" aria-label="Pantry access"></section>
+<section id="qfp-gate" aria-label="Pantry access">
+  <h1>Volunteer check-in</h1>
+  <p>Use the volunteer code to record your own check-in or check-out.</p>
+  <a href="portal.html">Back to Volunteer Portal</a>
+</section>
+<main class="kiosk" id="personal-checkin" qfp-protected hidden>
+  <p><a href="portal.html">Back to Volunteer Portal</a></p>
+  <h1>Volunteer check-in</h1>
+  <p>Enter your name and the contact information you gave the pantry.</p>
+  <form id="personal-checkin-form" class="qfp-personal-form">
+    <label>First name <input name="first" autocomplete="given-name" required maxlength="80"></label>
+    <label>Last name <input name="last" autocomplete="family-name" required maxlength="80"></label>
+    <label>Email address or phone number <input name="contact" autocapitalize="none" required maxlength="180"></label>
+    <div>
+      <button type="submit" name="direction" value="In">Sign in</button>
+      <button type="submit" name="direction" value="Out">Sign out</button>
+    </div>
+    <p id="personal-checkin-status" role="status"></p>
+  </form>
+</main>
 <div id="qfp-protected" qfp-protected hidden style="display:contents">
 <nav class="sitenav">
   <a class="brand" href="portal.html">&#x1F955; Volunteer Portal</a>
@@ -778,7 +797,7 @@ QFP.gate('attendance', function(){
   }
   function syncCheckins(){
     if(PREVIEW || !CHECKINS_GID || CHECKINS_GID.indexOf('PASTE')>-1) return;
-    QFP.csv('attendance', CHECKINS_GID)
+    QFP.csv('kiosk', CHECKINS_GID)
       .then(function(t){ if(!t) return; applySheetCheckins(parseCSV(t)); renderAll(); })
       .catch(function(){});
   }
@@ -1010,13 +1029,13 @@ QFP.gate('attendance', function(){
     if(gidSet(BAGPACKERS_GID)) opt.push(['bag',BAGPACKERS_GID]);
     if(gidSet(GAH_GID)) opt.push(['gah',GAH_GID]);
     var tasks=[
-      QFP.csv('attendance', SUPERVISORS_GID),
-      QFP.csv('attendance', SIGNUPS_GID)
+      QFP.csv('kiosk', SUPERVISORS_GID),
+      QFP.csv('kiosk', SIGNUPS_GID)
     ];
-    opt.forEach(function(o){ tasks.push(QFP.csv('attendance', o[1]).catch(function(){ return ''; })); });
+    opt.forEach(function(o){ tasks.push(QFP.csv('kiosk', o[1]).catch(function(){ return ''; })); });
     // Helper tabs are read by name. If a tab doesn't exist, Google returns a different tab, so only keep it if it has a "Shift Day" header.
     var helperReqs=HELPER_TABS.map(function(t){
-      return QFP.csv('attendance', t[0])
+      return QFP.csv('kiosk', t[0])
         .catch(function(){ return ''; })
         .then(function(txt){ var rows=parseCSV(txt);
           if(!(rows[0]||[]).some(function(x){ return /shift day/i.test(String(x)); })) rows=[];
@@ -1067,6 +1086,30 @@ QFP.gate('attendance', function(){
       ['Monday Evening','1st','Jamie Clay','215-555-0100','backup@example.org','','',''],
       ['Thursday Afternoon','1st','River D','215-555-0100','','','','']];
   }
+}, function () {
+  var panel = document.getElementById('personal-checkin');
+  var form = document.getElementById('personal-checkin-form');
+  var status = document.getElementById('personal-checkin-status');
+  var buttons = Array.from(form.querySelectorAll('button'));
+  panel.hidden = false;
+  form.addEventListener('submit', async function(event) {
+    event.preventDefault();
+    if (!event.submitter) return;
+    var direction = event.submitter.value;
+    var fields = Object.fromEntries(new FormData(form));
+    buttons.forEach(function(button){ button.disabled = true; });
+    status.textContent = 'Submitting…';
+    try {
+      await QFP.request('personalAttendance', { ...fields, direction });
+      status.textContent = direction === 'In' ? 'Your sign-in was recorded.' : 'Your sign-out was recorded.';
+      form.reset();
+    } catch (error) {
+      status.textContent = error.message;
+    } finally {
+      buttons.forEach(function(button){ button.disabled = false; });
+    }
+  });
+  QFP.controls(panel, 'attendance', true);
 });
 </script>
 </body>
