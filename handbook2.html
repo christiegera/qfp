@@ -661,6 +661,10 @@ gtag('config', 'AW-18452193951');
       .card, .policy, .cleaning-area { box-shadow: none; border: 1px solid #ddd; }
     }
   </style>
+  <link rel="stylesheet" href="qfp-access.css">
+  <script src="qfp-config.js"></script>
+  <script src="qfp-access.js"></script>
+  <script src="qfp-handbook.js" defer></script>
 </head>
 <body>
 
@@ -1507,94 +1511,7 @@ gtag('config', 'AW-18452193951');
     <div class="section-badge ref">Reference</div>
     <h2>Contact lists</h2>
 
-    <div class="pw-gate" id="contactGate">
-      <h3>Protected information</h3>
-      <p>Enter the volunteer password to view contact details.</p>
-      <input type="password" class="pw-input" id="pwInput" placeholder="Password" onkeydown="if(event.key==='Enter')checkPw()">
-      <button class="pw-submit" onclick="checkPw()">Unlock</button>
-      <div class="pw-error" id="pwError">Incorrect password. Try again.</div>
-    </div>
-
-    <div class="protected-content" id="protectedContent">
-      <h3>Board Members</h3>
-      <div class="card">
-        <table class="data-table">
-          <thead><tr><th>Role</th><th>Name</th><th>Email</th><th>Phone</th></tr></thead>
-          <tbody>
-            <tr><td><strong>President</strong></td><td>Christie Gera</td><td><a href="mailto:christiegera@gmail.com">christiegera@gmail.com</a></td><td>267.377.5907</td></tr>
-            <tr><td><strong>Vice President</strong></td><td>Kelly Fraga</td><td><a href="mailto:kellylfraga@gmail.com">kellylfraga@gmail.com</a></td><td>267.679.2279</td></tr>
-            <tr><td><strong>Secretary</strong></td><td>Kathryn Benner</td><td><a href="mailto:qfp.kathrynb@gmail.com">qfp.kathrynb@gmail.com</a></td><td>215.892.6990</td></tr>
-            <tr><td><strong>Treasurer</strong></td><td>Kent Groff</td><td><a href="mailto:groff.kent@gmail.com">groff.kent@gmail.com</a></td><td>267.378.1538</td></tr>
-            <tr><td>Member at Large</td><td>Donna Berger</td><td><a href="mailto:deelee44@ptd.net">deelee44@ptd.net</a></td><td>610.248.3579</td></tr>
-            <tr><td>Member at Large</td><td>Ken Carr</td><td><a href="mailto:kencarr532@gmail.com">kencarr532@gmail.com</a></td><td>267.371.7035</td></tr>
-            <tr><td>Member at Large</td><td>Ed Angelo</td><td><a href="mailto:angelolaw@comcast.net">angelolaw@comcast.net</a></td><td>215.280.0563</td></tr>
-            <tr><td>Member at Large</td><td>Melissa Nevill</td><td><a href="mailto:mel2816@aol.com">mel2816@aol.com</a></td><td>610.442.3961</td></tr>
-            <tr><td>Member at Large</td><td>Michelle O'Donnell</td><td><a href="mailto:cheleybelly@yahoo.com">cheleybelly@yahoo.com</a></td><td>267-261-5044</td></tr>
-            <tr><td>Member at Large</td><td>Amy Stank</td><td><a href="mailto:amystank@gmail.com">amystank@gmail.com</a></td><td>267-446-4079</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3>Management Team</h3>
-      <div class="card">
-        <table class="data-table">
-          <thead><tr><th>Name</th><th>Email</th><th>Phone</th></tr></thead>
-          <tbody>
-            <tr><td>Donna Berger</td><td><a href="mailto:deelee44@ptd.net">deelee44@ptd.net</a></td><td>610.248.3579</td></tr>
-            <tr><td>Melissa Nevill</td><td><a href="mailto:mel2816@aol.com">mel2816@aol.com</a></td><td>610.442.3961</td></tr>
-            <tr><td>Carol Kidd</td><td><a href="mailto:retiredkidd@comcast.net">retiredkidd@comcast.net</a></td><td>215.272.4461</td></tr>
-            <tr><td>Leslie Kachmar</td><td><a href="mailto:leslie.kachmar@gmail.com">leslie.kachmar@gmail.com</a></td><td>215-237-5321</td></tr>
-            <tr><td>Dawn Fulton</td><td><a href="mailto:dawnlfulton1957@gmail.com">dawnlfulton1957@gmail.com</a></td><td>267-261-7753</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3>Coordinators</h3>
-      <div class="card">
-        <table class="data-table">
-          <thead><tr><th>Role</th><th>Name</th><th>Email</th><th>Phone</th></tr></thead>
-          <tbody>
-            <tr><td><strong>Food Drive</strong></td><td>Melissa Nevill</td><td><a href="mailto:mel2816@aol.com">mel2816@aol.com</a></td><td>610.442.3961</td></tr>
-            <tr><td><strong>Volunteer</strong></td><td>Donna Serok</td><td><a href="mailto:serjnk@yahoo.com">serjnk@yahoo.com</a></td><td>215.313.4644</td></tr>
-            <tr><td><strong>Volunteer</strong></td><td>Amy Wright</td><td><a href="mailto:amywright0529@gmail.com">amywright0529@gmail.com</a></td><td>267.374.8454</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3>Volunteers Trained on Desk</h3>
-      <div class="card">
-        <table class="data-table">
-          <thead><tr><th>Name</th><th>Phone</th></tr></thead>
-          <tbody>
-            <tr><td>Donna Berger</td><td>610.248.3579</td></tr>
-            <tr><td>Leticia Bincarosky</td><td>215.260.3082</td></tr>
-            <tr><td>Helen Compton</td><td>267.733.8238</td></tr>
-            <tr><td>Joanne Cramer</td><td>610.442.6465</td></tr>
-            <tr><td>Sue Dayton</td><td>267-377-7375</td></tr>
-            <tr><td>Sue Deily</td><td>215.872.9865</td></tr>
-            <tr><td>Christie Gera</td><td>267.377.5907</td></tr>
-            <tr><td>Lauren Hutzyluk</td><td>484-547-5248</td></tr>
-            <tr><td>Denise Mika</td><td>215-480-4101</td></tr>
-            <tr><td>Christine Muller</td><td>215-850-5662</td></tr>
-            <tr><td>Lynn Musselman</td><td>215-920-2601</td></tr>
-            <tr><td>Rachel Paradiso</td><td>201.316.3841</td></tr>
-            <tr><td>Brenda Roth</td><td>215-896-7106</td></tr>
-            <tr><td>Donna Serok</td><td>215-313-4644</td></tr>
-            <tr><td>Joyce Stauffer</td><td>215-292-9021</td></tr>
-            <tr><td>Virginia Steeb</td><td>267-875-8525</td></tr>
-            <tr><td>Kate Street</td><td>215-450-9419</td></tr>
-            <tr><td>Carrie VonMechow</td><td>215-802-9339</td></tr>
-            <tr><td>Candy Walck</td><td>267-377-7390</td></tr>
-            <tr><td>Barb Wambold</td><td>215-313-6211</td></tr>
-            <tr><td>Missy Weiand</td><td>215-285-1352</td></tr>
-            <tr><td>Krista Kunkle</td><td>267-347-0430</td></tr>
-            <tr><td>Sylvia Yoder</td><td>267-374-9904</td></tr>
-            <tr><td>Ellen Zaffaranno</td><td>215-833-2497</td></tr>
-            <tr><td>George Edwards</td><td>610-547-9501</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <div data-private-handbook="contacts"></div>
   </div>
 
   <hr class="blue">
@@ -1604,37 +1521,7 @@ gtag('config', 'AW-18452193951');
     <div class="section-badge ref">Reference</div>
     <h2>Shift supervisor schedule</h2>
 
-    <div class="pw-gate" id="shiftGate">
-      <h3>Protected information</h3>
-      <p>Enter the volunteer password to view the schedule.</p>
-      <input type="password" class="pw-input" id="pwInput2" placeholder="Password" onkeydown="if(event.key==='Enter')checkPw2()">
-      <button class="pw-submit" onclick="checkPw2()">Unlock</button>
-      <div class="pw-error" id="pwError2">Incorrect password. Try again.</div>
-    </div>
-
-    <div class="protected-content" id="protectedShifts">
-      <div class="card">
-        <table class="data-table">
-          <thead><tr><th>Day</th><th>Group</th><th>Supervisor</th><th>Backup</th></tr></thead>
-          <tbody>
-            <tr><td><strong>Monday</strong></td><td>—</td><td>Joanne Kater<br>215-588-8274</td><td>Linda Baelz<br>215-219-5964</td></tr>
-            <tr><td><strong>1st Tuesday</strong></td><td>—</td><td>Kathryn Benner<br>215-892-6990</td><td>Carrie VonMechow<br>215-802-9339</td></tr>
-            <tr><td><strong>2nd Tuesday</strong></td><td>Moms &amp; Muscles</td><td>Catie Landis<br>267-377-6275</td><td>—</td></tr>
-            <tr><td><strong>3rd Tuesday</strong></td><td>Rotary Club</td><td>Julie Haekler<br>267-374-2933</td><td>Ken Carr<br>267-371-7035</td></tr>
-            <tr><td><strong>4th Tuesday</strong></td><td>—</td><td>Kathryn Benner<br>215-892-6990</td><td>Carrie VonMechow<br>215-802-9339</td></tr>
-            <tr><td><strong>5th Tuesday</strong></td><td>—</td><td>Kelly Fraga<br>267-679-2279</td><td>Ken Carr<br>267-371-7035</td></tr>
-            <tr><td><strong>Wednesday</strong></td><td>—</td><td>Virginia Steeb<br>267-875-8525</td><td>—</td></tr>
-            <tr><td><strong>1st Thursday</strong></td><td>Men's Bible Study</td><td>Joanne Cramer<br>610-442-6465</td><td>George Zuck<br>267-377-7485</td></tr>
-            <tr><td><strong>2nd Thursday</strong></td><td>—</td><td>Sue Dayton<br>267-377-7375</td><td>—</td></tr>
-            <tr><td><strong>3rd Thursday</strong></td><td>Triple C Nursery</td><td>Joanne Cramer<br>610-442-6465</td><td>Ken Carr<br>267-371-7035</td></tr>
-            <tr><td><strong>4th Thursday</strong></td><td>Grace Bible Fellowship</td><td>Daryl Lewis</td><td>John Hickson<br>610-737-9662</td></tr>
-            <tr><td><strong>5th Thursday</strong></td><td>East Swamp Life Group</td><td>Joanne Cramer<br>610-442-6465</td><td>Ken Carr<br>267-371-7035</td></tr>
-            <tr><td><strong>Friday</strong></td><td>—</td><td>Kate Street<br>215-450-9414</td><td>—</td></tr>
-            <tr><td><strong>Evening Subs</strong></td><td>—</td><td>Ken Carr<br>267-371-7035</td><td>—</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <div data-private-handbook="shifts"></div>
   </div>
 
   <hr class="blue">
@@ -1644,89 +1531,7 @@ gtag('config', 'AW-18452193951');
     <div class="section-badge ref">Reference</div>
     <h2>GAH drivers, helpers &amp; freezer crew</h2>
 
-    <div class="pw-gate" id="gahGate">
-      <h3>Protected information</h3>
-      <p>Enter the volunteer password to view details.</p>
-      <input type="password" class="pw-input" id="pwInput3" placeholder="Password" onkeydown="if(event.key==='Enter')checkPw3()">
-      <button class="pw-submit" onclick="checkPw3()">Unlock</button>
-      <div class="pw-error" id="pwError3">Incorrect password. Try again.</div>
-    </div>
-
-    <div class="protected-content" id="protectedGah">
-      <p style="font-size:13px; color:var(--light-gray); margin-bottom:12px;">Driver schedule updated 9/1/2026 (Rev. 2).</p>
-
-      <h3>Driver Schedule by Store</h3>
-      <div class="card">
-        <table class="data-table">
-          <thead><tr><th>Store</th><th>Mon</th><th>Tue</th><th>Wed</th><th>Thu</th><th>Fri</th></tr></thead>
-          <tbody>
-            <tr><td><strong>Giant Downtown</strong></td><td>Jim Smith</td><td>Nicole O.</td><td>Kaitlin <span class="muted">(as avail)</span></td><td>Donna &amp; Claude</td><td>—</td></tr>
-            <tr><td><strong>Giant Lowes</strong></td><td>Jim Smith</td><td>—</td><td>—</td><td>Donna &amp; Claude</td><td>Alan G.</td></tr>
-            <tr><td><strong>Target</strong></td><td>Todd Benner</td><td>—</td><td>Butch</td><td>—</td><td>Ed Angelo</td></tr>
-            <tr><td><strong>Walmart</strong></td><td>Ed Angelo</td><td>Butch</td><td>—</td><td>Clark</td><td>—</td></tr>
-            <tr><td><strong>Grocery Outlet</strong></td><td>—</td><td>Alicia D.</td><td>—</td><td>—</td><td>—</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3>Pickup Days by Store</h3>
-      <div class="card">
-        <table class="data-table">
-          <thead><tr><th>Store</th><th>Pickup Days</th></tr></thead>
-          <tbody>
-            <tr><td><strong>Giant Downtown</strong></td><td>Mon, Tue, Wed, Thu</td></tr>
-            <tr><td><strong>Giant Lowes</strong></td><td>Mon, Thu, Fri</td></tr>
-            <tr><td><strong>Target</strong></td><td>Mon, Wed, Fri</td></tr>
-            <tr><td><strong>Walmart</strong></td><td>Mon, Tue, Thu</td></tr>
-            <tr><td><strong>Grocery Outlet</strong></td><td>Tue</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3>Driver Contacts</h3>
-      <div class="card">
-        <table class="data-table">
-          <thead><tr><th>Driver</th><th>Phone</th><th>Notes</th></tr></thead>
-          <tbody>
-            <tr><td>Ed Angelo</td><td>215.280.0563</td><td>—</td></tr>
-            <tr><td>Todd Benner</td><td>610.762.9413</td><td>—</td></tr>
-            <tr><td>Butch Frolich</td><td>215.651.3425</td><td>—</td></tr>
-            <tr><td>Jim Smith</td><td>267.424.5321</td><td>—</td></tr>
-            <tr><td>Kaitlin Graham</td><td>267.207.9690</td><td>—</td></tr>
-            <tr><td>Alicia DiValerio</td><td>267.756.0014</td><td>—</td></tr>
-            <tr><td>Clark Fulton</td><td>267.471.9452</td><td>—</td></tr>
-            <tr><td>Claude &amp; Donna Dencler</td><td>717.669.8816</td><td>—</td></tr>
-            <tr><td>Nicole O.</td><td>215.783.4556</td><td>—</td></tr>
-            <tr><td>Alan Groegler</td><td>267.772.0892</td><td>—</td></tr>
-            <tr><td>Paul Yelicanin</td><td>610.955.6487</td><td>Works November–April only</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3>Helpers</h3>
-      <div class="card">
-        <table class="data-table">
-          <thead><tr><th>Day</th><th>Helpers</th></tr></thead>
-          <tbody>
-            <tr><td><strong>Monday</strong></td><td>Greg Shannon · 267-897-5030</td></tr>
-            <tr><td><strong>Tuesday</strong></td><td>Dawn Fulton, Dave Ellis, Kim Landon</td></tr>
-            <tr><td><strong>Thursday</strong></td><td>Greg Shannon, Dawn Fulton, Dave Ellis, Dave Dammer, Leslie Karcher, Margie Udzinski</td></tr>
-            <tr><td><strong>Friday</strong></td><td>Paul Yelicanin, Ed Angelo</td></tr>
-          </tbody>
-        </table>
-      </div>
-
-      <h3>Freezer Crew</h3>
-      <div class="card">
-        <table class="data-table">
-          <thead><tr><th>Day</th><th>Freezer</th></tr></thead>
-          <tbody>
-            <tr><td><strong>Thursday</strong></td><td>Kent Groff · 267-378-1538</td></tr>
-            <tr><td><strong>Saturday</strong></td><td>Kenny Kucera · 267-772-9447</td></tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
+    <div data-private-handbook="gah"></div>
   </div>
 
   <hr class="blue">
@@ -1736,46 +1541,13 @@ gtag('config', 'AW-18452193951');
     <div class="section-badge ref">Reference</div>
     <h2>Fresh Connect resources</h2>
 
-    <div class="pw-gate" id="freshGate">
-      <h3>Protected information</h3>
-      <p>Enter the volunteer password to view these documents.</p>
-      <input type="password" class="pw-input" id="pwInput4" placeholder="Password" onkeydown="if(event.key==='Enter')checkPw4()">
-      <button class="pw-submit" onclick="checkPw4()">Unlock</button>
-      <div class="pw-error" id="pwError4">Incorrect password. Try again.</div>
-    </div>
-
-    <div class="protected-content" id="protectedFresh">
-      <div class="card">
-        <h4><a href="https://drive.google.com/file/d/1aijXgcIbBZHRm7UFmalgeBwHFo0cEZQJ/view?usp=sharing" target="_blank" rel="noopener" style="color: var(--slate); text-decoration: none;">Fresh Connect Guide to Using the Barcode Manager →</a></h4>
-        <p>Step-by-step guide for using the Fresh Connect barcode manager.</p>
-      </div>
-      <div class="card">
-        <h4><a href="https://drive.google.com/file/d/1pPV1q2ZX-bLZRBiJ7XZFVBiRAd3s7Gzm/view?usp=sharing" target="_blank" rel="noopener" style="color: var(--slate); text-decoration: none;">Fresh Connect Keycard FAQs →</a></h4>
-        <p>Answers to common questions about Fresh Connect keycards.</p>
-      </div>
-    </div>
+    <div data-private-handbook="freshconnect"></div>
   </div>
 
 </div><!-- /main -->
 </div><!-- /handbook-wrap -->
 
 <script>
-// Password check — change the PW value below to set a new password
-var PW = 'qfp';
-
-function unlockAll() {
-  ['contactGate','shiftGate','gahGate','freshGate'].forEach(function(id){ var el=document.getElementById(id); if(el) el.style.display='none'; });
-  ['protectedContent','protectedShifts','protectedGah','protectedFresh'].forEach(function(id){ var el=document.getElementById(id); if(el) el.style.display='block'; });
-}
-function tryPw(inputId, errorId) {
-  if (document.getElementById(inputId).value === PW) { unlockAll(); }
-  else { document.getElementById(errorId).style.display = 'block'; }
-}
-function checkPw()  { tryPw('pwInput',  'pwError');  }
-function checkPw2() { tryPw('pwInput2', 'pwError2'); }
-function checkPw3() { tryPw('pwInput3', 'pwError3'); }
-function checkPw4() { tryPw('pwInput4', 'pwError4'); }
-
 // Sidebar active state
 function closeMobile() {
   document.querySelector('.sidebar').classList.remove('mobile-open');

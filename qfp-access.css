@@ -1,0 +1,15 @@
+.qfp-access, #qfp-gate {
+  color: #262322;
+  background: #fff7ee;
+  padding: .75rem 1rem;
+}
+.qfp-access label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+.qfp-access input, .qfp-access button {
+  font: inherit;
+  min-height: 44px;
+  margin: .25rem;
+  padding: .4rem .7rem;
+}
+.qfp-access button { background: #a64011; color: white; border: 0; border-radius: .4rem; cursor: pointer; }
+.qfp-access p:empty { display: none; }
+[qfp-protected][hidden], #qfp-gate[hidden] { display: none !important; }

@@ -80,6 +80,9 @@
     .hello .clock{display:none;}
   }
 </style>
+  <link rel="stylesheet" href="qfp-access.css">
+  <script src="qfp-config.js"></script>
+  <script src="qfp-access.js"></script>
 </head>
 <body>
   <nav class="sitenav">
@@ -137,9 +140,13 @@
     </section>
   </main>
 
+  <div id="deviceAccess"></div>
   <div class="foot">Quakertown Food Pantry &middot; 101 N. Third Street &middot; quakertownfoodpantry@gmail.com</div>
 
 <script>
+  if (!QFP.preview) QFP.controls(document.getElementById("deviceAccess"), "attendance", QFP.hasToken());
+  if (QFP.preview) document.querySelectorAll('a').forEach(function(link){ if (link.getAttribute("href") === "checkin.html") link.href += "?preview";
+    else link.addEventListener("click", function(event){ event.preventDefault(); }); });
   function tick(){
     var n=new Date();
     document.getElementById('clock').textContent=n.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});

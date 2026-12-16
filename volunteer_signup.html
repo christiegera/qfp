@@ -188,6 +188,9 @@
     .fields{grid-template-columns:1fr 1fr;}
   }
 </style>
+  <link rel="stylesheet" href="qfp-access.css">
+  <script src="qfp-config.js"></script>
+  <script src="qfp-access.js"></script>
 </head>
 <body>
   <nav class="sitenav">
@@ -216,8 +219,8 @@
     <div class="switchwrap">
       <div class="viewswitch" role="group" aria-label="Choose view">
         <button id="swSignup" aria-pressed="true">Volunteer sign up</button>
-        <button id="swMine" aria-pressed="false">Cancel my shift</button>
-        <button id="swCancel" aria-pressed="false">Cancel for a volunteer</button>
+        <button hidden id="swMine" aria-pressed="false">Cancel my shift</button>
+        <button hidden id="swCancel" aria-pressed="false">Cancel for a volunteer</button>
       </div>
     </div>
 
@@ -327,28 +330,19 @@
     </div>
   </div>
 
+<div id="calendarAccess"></div>
 <script>
 (function(){
   'use strict';
 
-  var SPREADSHEET_ID = '1q1S4UHYOxME7j8E0EQmKNHh_P3ldmvk3YfeAqlLmGug';
-  var SUPERVISORS_GID = '502386465';
-  var SIGNUPS_GID = '1435555973';
-  var CLOSURES_SHEET = 'Closures';   // name of the tab listing closed dates (column A = date, column B = holiday)
-  // Always closed, even if the Closures tab is missing. Add more on the Closures tab, not here.
-  var DEFAULT_CLOSURES = {
-    '2026-12-24':"Christmas Eve", '2026-12-25':"Christmas",
-    '2026-12-31':"New Year's Eve", '2027-01-01':"New Year's Day"
-  };
-  var FORM_ACTION = 'https://docs.google.com/forms/d/e/1FAIpQLSe1bebeMjCP6pak7I2EJlCQ7fbFJ6DDCYrsj8xxI9JzW2L7Lg/formResponse';
   var E = { first:'entry.871319408', last:'entry.1622497140', email:'entry.1333360871', phone:'entry.747210424', date:'entry.579980168' };
   var MAX_SLOTS = 5;
   var HISTORY_MONTHS = 3;   // how many past months stay on the calendar so people can look back
 
   /* ---- Coordinator cancel config ---- */
-  var CANCEL_FORM_ACTION = 'https://docs.google.com/forms/d/e/1FAIpQLSd1zT7Ncpr9c6T2hUb6SEb40IMAgOSwv8m7StHgV2MDWgwCKg/formResponse';
   var CE = { first:'entry.1622622794', last:'entry.1525182418', email:'entry.1096350806', phone:'entry.1674683080', date:'entry.989245482', reason:'entry.2072131143' };
-  var STAFF_CODE = '3724';   // staff code (same as the other portal pages)
+  var rosterVisible = false;
+  var staffToken = '';
 
   var supervisorsData = [], signupsData = [], shiftsByKey = {}, months = [], monthIdx = 0, closures = {};
   var selected = {};
@@ -359,59 +353,24 @@
   var tray = document.getElementById('tray');
   var overlay = document.getElementById('overlay');
 
-  function csvUrl(gid){ return 'https://docs.google.com/spreadsheets/d/'+SPREADSHEET_ID+'/export?format=csv&gid='+gid; }
-  function sheetCsvUrl(name){ return 'https://docs.google.com/spreadsheets/d/'+SPREADSHEET_ID+'/gviz/tq?tqx=out:csv&sheet='+encodeURIComponent(name); }
-
   function loadData(){
-    var closuresReq = fetch(sheetCsvUrl(CLOSURES_SHEET))
-      .then(function(r){ return r.ok ? r.text() : ''; })
-      .catch(function(){ return ''; });
-    Promise.all([
-      fetch(csvUrl(SUPERVISORS_GID)).then(function(r){ if(!r.ok) throw 0; return r.text(); }),
-      fetch(csvUrl(SIGNUPS_GID)).then(function(r){ if(!r.ok) throw 0; return r.text(); }),
-      closuresReq
-    ]).then(function(res){
-      supervisorsData = parseCSV(res[0]);
-      signupsData = parseCSV(res[1]);
-      loadClosures(res[2]);
+    QFP.request('calendar').then(function(result){
+      supervisorsData = result.supervisors;
+      signupsData = result.signups;
+      rosterVisible = result.roster;
+      document.getElementById('swMine').hidden = !rosterVisible;
+      document.getElementById('swCancel').hidden = false;
+      QFP.controls(document.getElementById('calendarAccess'), 'attendance', rosterVisible);
+      closures = {};
+      result.closures.forEach(function(row){
+        var date = toLocalDate(row[0]);
+        if (!isNaN(date)) closures[keyOf(date)] = row[1];
+      });
       init();
     }).catch(function(){
-      loadClosures('');
-      useSample();
-      init();
+      QFP.controls(document.getElementById('calendarAccess'), 'attendance', QFP.hasToken());
+      grid.textContent = 'The shift calendar could not load. Please reload to try again.';
     });
-  }
-
-  // Closed dates = the built-in list plus anything on the Closures tab.
-  // The tab is only used if its first column header is "Date", so a missing tab can't be mistaken for another one.
-  function loadClosures(text){
-    closures = {};
-    Object.keys(DEFAULT_CLOSURES).forEach(function(k){ closures[k] = DEFAULT_CLOSURES[k]; });
-    if(!text) return;
-    var rows = parseCSV(text);
-    if(!rows.length || (rows[0][0]||'').trim().toLowerCase() !== 'date') return;
-    rows.slice(1).forEach(function(r){
-      var d = toLocalDate(r[0]); if(isNaN(d)) return;
-      closures[keyOf(d)] = (r[1]||'').trim() || 'Closed';
-    });
-  }
-
-  function parseCSV(text){
-    var rows=[], row=[], cur='', q=false;
-    for(var i=0;i<text.length;i++){
-      var c=text[i];
-      if(q){
-        if(c==='"'){ if(text[i+1]==='"'){cur+='"';i++;} else q=false; }
-        else cur+=c;
-      } else {
-        if(c==='"') q=true;
-        else if(c===','){ row.push(cur); cur=''; }
-        else if(c==='\n'||c==='\r'){ if(c==='\r'&&text[i+1]==='\n')i++; row.push(cur); rows.push(row); row=[]; cur=''; }
-        else cur+=c;
-      }
-    }
-    if(cur!==''||row.length){ row.push(cur); rows.push(row); }
-    return rows.filter(function(r){ return r.some(function(c){ return (c||'').trim(); }); });
   }
 
   var DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
@@ -452,7 +411,7 @@
       if((row[7]||'').trim()==='Cancelled') continue;
       var sd=toLocalDate(row[5]); if(isNaN(sd)) continue;
       var k=keyOf(sd);
-      if(shiftsByKey[k]) shiftsByKey[k].volunteers.push((row[1]||'')+' '+((row[2]||'').charAt(0))+'.');
+      if(shiftsByKey[k]) shiftsByKey[k].volunteers.push(row[1] ? row[1]+' '+((row[2]||'').charAt(0))+'.' : '');
       if(shiftsByKey[k]) shiftsByKey[k].rows.push(i);
     }
   }
@@ -492,11 +451,11 @@
         // Past day: read-only, but keep the names so people can see who was on
         html+='<div class="cell past"><div class="chead"><div class="daynum">'+dd+'</div>';
         html+='<div class="time">'+shift.time+'</div></div><div class="roster">';
-        if(shift.group) html+='<div class="slot filled">&#128101; '+esc(shift.group)+'</div>';
-        for(var pi=0;pi<shift.volunteers.length;pi++) html+='<div class="slot filled">&#128100; '+esc(shift.volunteers[pi])+'</div>';
+        if(shift.group) html+='<div class="slot filled">Group day</div>';
+        html+=rosterMarkup(shift);
         if(!shift.group&&!shift.volunteers.length) html+='<div class="pastlbl">No online sign-ups</div>';
         html+='</div>';
-        if(shift.supervisor&&shift.supervisor.name&&shift.supervisor.name!=='TBD') html+='<div class="sup">Sup: '+esc(shift.supervisor.name)+'</div>';
+
         html+='</div>'; continue;
       }
       var filled=shift.volunteers.length, isFull=filled>=MAX_SLOTS, isGroup=!!shift.group, isSel=!!selected[k];
@@ -508,17 +467,17 @@
       html+='<div class="time">'+shift.time+'</div></div>';
       if(isGroup){
         html+='<div class="pill">Group day</div>';
-        html+='<div class="roster"><div class="slot group">&#128101; '+esc(shift.group)+'</div></div>';
+        html+='<div class="roster"><div class="slot group">Reserved for a group</div></div>';
       } else {
         // Only list who's signed up, then a single "spots open" line, so cells stay short.
         html+='<div class="roster">';
-        for(var si=0;si<filled&&si<MAX_SLOTS;si++) html+='<div class="slot filled">&#128100; '+esc(shift.volunteers[si])+'</div>';
+        html+=rosterMarkup(shift);
         html+='</div>';
         var openN=MAX_SLOTS-filled;
         if(isFull) html+='<div class="avail">Full</div>';
         else html+='<div class="avail '+(openN<=2?'low':'ok')+'">'+openN+' spot'+(openN===1?'':'s')+' open</div>';
       }
-      if(shift.supervisor&&shift.supervisor.name&&shift.supervisor.name!=='TBD') html+='<div class="sup">Sup: '+esc(shift.supervisor.name)+'</div>';
+
       html+='</div>';
     }
     grid.innerHTML=html;
@@ -527,6 +486,11 @@
     });
   }
 
+  function rosterMarkup(shift){
+    if (!shift.volunteers.length) return '';
+    if (!rosterVisible) return '<div class="slot filled">'+shift.volunteers.length+' signed up</div>';
+    return shift.volunteers.map(function(name){ return '<div class="slot filled">'+esc(name)+'</div>'; }).join('');
+  }
   function esc(s){ return (s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
 
   function toggle(k){
@@ -561,7 +525,7 @@
     fd.append(E.date+'_month',dateObj.getMonth()+1);
     fd.append(E.date+'_day',dateObj.getDate());
     fd.append(E.date,dateObj.getFullYear()+'-'+pad(dateObj.getMonth()+1)+'-'+pad(dateObj.getDate()));
-    return fetch(FORM_ACTION,{method:'POST',mode:'no-cors',body:fd});
+    return QFP.request('signup', { fields: Object.fromEntries(fd) });
   }
 
   var submitBtn=document.getElementById('submitBtn');
@@ -579,13 +543,20 @@
 
     submitBtn.disabled=true; submitBtn.textContent='Signing you up…';
     var chain=Promise.resolve();
-    keys.forEach(function(k){ chain=chain.then(function(){ return submitOne(selected[k].date,info); }); });
+    var completed = [];
+    keys.forEach(function(k){
+      chain=chain.then(function(){ return submitOne(selected[k].date,info); }).then(function(){
+        completed.push(k);
+        delete selected[k];
+      });
+    });
     chain.then(function(){
       var n=keys.length;
       document.getElementById('successMsg').innerHTML='A confirmation email is on its way to <b>'+esc(info.email)+'</b> for your <b>'+n+' shift'+(n===1?'':'s')+'</b>, with your supervisor’s details. Need to cancel? There’s a link right in that email.';
       overlay.classList.add('open');
     }).catch(function(){
-      flashNote('Something went wrong. Please try again or call the pantry.');
+      render(); updateTray();
+      flashNote((completed.length ? completed.length+' shift(s) submitted. ' : '')+'Please check your confirmation emails before retrying.');
     }).then(function(){
       submitBtn.disabled=false; submitBtn.textContent='Sign me up';
     });
@@ -629,18 +600,26 @@
     }
   }
   document.getElementById('swSignup').addEventListener('click',function(){ setView('signup'); });
-  document.getElementById('swMine').addEventListener('click',function(){ setView('mine'); });
+  document.getElementById('swMine').addEventListener('click',async function(){
+    try { mineDirectory = await QFP.request('ownShiftDirectory'); setView('mine'); }
+    catch (_) { grid.textContent='Volunteer access is required to manage your shifts.'; }
+  });
   document.getElementById('swCancel').addEventListener('click',function(){ setView('cancel'); });
 
   /* ===================== COORDINATOR CANCEL ===================== */
-  function tryStaff(){
-    if(document.getElementById('staffCode').value.trim()===STAFF_CODE){
+  async function tryStaff(){
+    try {
+      var result = await QFP.request('staffUnlock', { code: document.getElementById('staffCode').value });
+      staffToken = result.token;
+      signupsData = result.signups;
+      supervisorsData = result.supervisors;
+      buildShifts();
       staffUnlocked=true;
       document.getElementById('gatePane').style.display='none';
       document.getElementById('cancelPane').style.display='block';
       document.getElementById('gateErr').style.display='none';
       renderCancelList();
-    } else {
+    } catch (_) {
       document.getElementById('gateErr').style.display='block';
     }
   }
@@ -722,7 +701,7 @@
     fd.append(CE.date+'_day',d.getDate());
     fd.append(CE.date,d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()));
     if(reason && CE.reason.indexOf('PASTE')===-1) fd.append(CE.reason,reason);
-    return fetch(CANCEL_FORM_ACTION,{method:'POST',mode:'no-cors',body:fd});
+    return QFP.request('cancelShift', { staffToken: staffUnlocked && document.getElementById('swCancel').getAttribute('aria-pressed')==='true' ? staffToken : '', fields: Object.fromEntries(fd), proof: mineProof, person: minePerson && minePerson.key, row: it.row });
   }
 
   /* ===================== CANCEL MY SHIFT (volunteers) ===================== */
@@ -730,23 +709,14 @@
   // 3) See all your upcoming shifts and cancel any of them. Cancels use the same form as the
   // staff cancel, so the slot frees up and the supervisor gets emailed.
   // People are grouped by email (or phone), so two "Carol"s stay separate.
-  var minePerson=null;
+  var minePerson=null, mineProof='', mineDirectory=[], mineShifts=[];
   function digits(s){ return String(s||'').replace(/\D/g,''); }
-  function personKey(it){ return (it.email||'').toLowerCase() || digits(it.phone) || (it.first+' '+it.last).toLowerCase(); }
-  function people(){
-    var map={}, out=[];
-    cancelCandidates().forEach(function(it){ var k=personKey(it);
-      if(!map[k]){ map[k]={ key:k, first:it.first, last:it.last, email:it.email, phone:it.phone, n:0 }; out.push(map[k]); }
-      map[k].n++; });
-    out.sort(function(a,b){ return (a.first+a.last).localeCompare(b.first+b.last); });
-    return out;
-  }
   function shortName(p){ return p.first+' '+(p.last?p.last.charAt(0)+'.':''); }
   function mineShow(step){
     ['mineFind','mineVerify','mineResults'].forEach(function(id){ document.getElementById(id).style.display = id===step?'block':'none'; });
   }
   function resetMine(){
-    minePerson=null;
+    minePerson=null; mineProof='';
     document.getElementById('mineName').value='';
     document.getElementById('mineSug').innerHTML='';
     mineShow('mineFind');
@@ -756,7 +726,7 @@
     var q=document.getElementById('mineName').value.trim().toLowerCase(), box=document.getElementById('mineSug');
     box.innerHTML='';
     if(q.length<2) return;
-    var hits=people().filter(function(p){ var full=(p.first+' '+p.last).toLowerCase();
+    var hits=mineDirectory.filter(function(p){ var full=(p.first+' '+p.last).toLowerCase();
       return full.indexOf(q)===0 || p.first.toLowerCase().indexOf(q)===0 || p.last.toLowerCase().indexOf(q)===0; }).slice(0,8);
     if(!hits.length){ box.innerHTML='<div class="cempty" style="padding:16px">No upcoming shifts found under that name. Try your last name, or ask a shift supervisor.</div>'; return; }
     hits.forEach(function(p){
@@ -775,15 +745,18 @@
     setTimeout(function(){ document.getElementById('mineWho').focus(); },50);
   }
   function mineError(msg){ var e=document.getElementById('mineErr'); e.textContent=msg; e.style.display='block'; }
-  function verifyMine(){
+  async function verifyMine(){
     var p=minePerson; if(!p) return;
     var typed=document.getElementById('mineWho').value.trim();
     if(!typed){ mineError('Please enter the last 4 digits of your phone, or your email.'); return; }
-    var ok = typed.indexOf('@')>-1 ? typed.toLowerCase()===(p.email||'').toLowerCase()
-                                   : (digits(typed).length===4 && digits(p.phone).slice(-4)===digits(typed));
-    if(!ok){ mineError("That doesn't match what you signed up with. Try the other one, or ask a shift supervisor to cancel it for you."); return; }
+    mineProof=typed.indexOf('@')>-1 ? typed : digits(typed);
+    try {
+      mineShifts = (await QFP.request('ownShifts', { person: p.key, proof: mineProof }))
+        .map(function(item){ item.date = toLocalDate(item.date); return item; });
+    } catch (error) { mineError(error.message); return; }
+    if(!mineShifts.length){ mineError("That doesn't match your signup contact information."); return; }
     document.getElementById('minetoast').style.display='none';
-    document.getElementById('mineHi').textContent=p.first+', here '+(p.n===1?'is your upcoming shift':'are your upcoming shifts')+':';
+    document.getElementById('mineHi').textContent=p.first+', here '+(mineShifts.length===1?'is your upcoming shift':'are your upcoming shifts')+':';
     mineShow('mineResults');
     renderMine();
   }
@@ -793,7 +766,7 @@
   }
   function renderMine(){
     var list=document.getElementById('mineList'); list.innerHTML='';
-    var items=minePerson?cancelCandidates().filter(function(it){ return personKey(it)===minePerson.key; }):[];
+    var items=mineShifts;
     if(!items.length){ list.innerHTML='<div class="cempty">You have no more upcoming shifts.</div>'; return; }
     items.forEach(function(it){
       var dk=it.date.toLocaleDateString('en-US',{weekday:'long',month:'short',day:'numeric'});
@@ -816,8 +789,7 @@
         conf.addEventListener('click',function(){
           conf.disabled=true; conf.textContent='Cancelling…';
           postCancel(it,sel.value).then(function(){
-            signupsData[it.row][7]='Cancelled';
-            buildShifts();
+            mineShifts=mineShifts.filter(function(item){ return item.row!==it.row; });
             mineToast('Done. You\'re off the '+dk+' shift. The supervisor has been emailed, and you\'ll get a confirmation too.');
             renderMine();
           }).catch(function(){
@@ -845,33 +817,6 @@
   }
 
   function init(){ buildShifts(); buildMonths(); if(!months.length){ grid.innerHTML='<div class="error" style="grid-column:1/-1;">No shifts available right now.</div>'; return; } render(); updateTray(); }
-
-  function useSample(){
-    document.getElementById('banner').style.display='block';
-    document.getElementById('banner').textContent='Preview mode: showing example shifts. On your live website, real shifts and signups load automatically.';
-    supervisorsData=[['Day','Group','Name','Phone','Email'],
-      ['Monday','','Amy Wright','215-555-0101','amy@example.org'],
-      ['Tuesday','','Melissa Neville','215-555-0102','melissa@example.org'],
-      ['Wednesday','','Amy Stank','215-555-0103','amys@example.org'],
-      ['Thursday','','Christie Gera','215-555-0104','christie@example.org'],
-      ['Friday','Scouts Troop 5','Rosemarie K.','215-555-0105','rose@example.org']];
-    signupsData=[['Timestamp','First','Last','Email','Phone','Date','Reason','Status']];
-    var sampleNames=[['Dawn','Miller'],['Robert','Hayes'],['Linda','Carter'],['James','Boyd'],['Susan','Reed']];
-    var t=new Date(); t.setHours(0,0,0,0); var cnt=0;
-    for(var pi=-10;pi<0;pi++){
-      var pd=new Date(t); pd.setDate(t.getDate()+pi); if(pd.getDay()===0||pd.getDay()===6) continue;
-      var piso=(pd.getMonth()+1)+'/'+pd.getDate()+'/'+pd.getFullYear();
-      for(var pj=0;pj<1+(-pi%3);pj++){ var pn=sampleNames[(-pi+pj)%sampleNames.length]; signupsData.push(['',pn[0],pn[1],pn[0].toLowerCase()+'@example.org','215-555-0'+(100+pn[0].length),piso,'','']); }
-    }
-    for(var i=1;i<=16 && cnt<5;i++){
-      var dd=new Date(t); dd.setDate(t.getDate()+i);
-      if(dd.getDay()===0||dd.getDay()===6) continue;
-      var iso=(dd.getMonth()+1)+'/'+dd.getDate()+'/'+dd.getFullYear();
-      var fillN=(cnt===0?5:(cnt%3)+1);
-      for(var j=0;j<fillN;j++){ var nm=sampleNames[(cnt+j)%sampleNames.length]; signupsData.push(['',nm[0],nm[1],nm[0].toLowerCase()+'@example.org','215-555-0'+(100+nm[0].length),iso,'','']); }
-      cnt++;
-    }
-  }
 
   loadData();
 })();
