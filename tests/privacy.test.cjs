@@ -112,3 +112,17 @@ test('public visitors and board devices cannot access restricted handbook conten
   dispatch({ action: 'forget', token: volunteer.token });
   assert.throws(() => dispatch({ action: 'handbook', token: volunteer.token }), /access code/);
 });
+
+test('attendance requires a session and kiosk enrollment is single-use', () => {
+  const { dispatch, sheets } = fixture();
+  sheets['Volunteer Shift Sign-in'] = [['First Name', 'Action'], ['Fictional Volunteer', 'In']];
+  const attendance = { action: 'csv', scope: 'attendance', sheet: '3407479' };
+  assert.throws(() => dispatch(attendance), /access code/);
+  const kiosk = dispatch({ action: 'unlock', scope: 'attendance', code: 'fixture-kiosk' });
+  assert.throws(() => dispatch({ action: 'unlock', scope: 'attendance', code: 'fixture-kiosk' }), /did not match/);
+  assert.match(dispatch({ ...attendance, token: kiosk.token }), /Fictional Volunteer/);
+  const volunteer = dispatch({ action: 'unlock', scope: 'attendance', code: 'fixture-volunteer' });
+  assert.match(dispatch({ ...attendance, token: volunteer.token }), /Fictional Volunteer/);
+  dispatch({ action: 'forget', token: kiosk.token });
+  assert.throws(() => dispatch({ ...attendance, token: kiosk.token }), /access code/);
+});
