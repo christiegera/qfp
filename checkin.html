@@ -177,27 +177,6 @@
   <script src="qfp-access.js"></script>
 </head>
 <body>
-<section id="qfp-gate" aria-label="Pantry access">
-  <h1>Volunteer check-in</h1>
-  <p>Use the volunteer code to record your own check-in or check-out.</p>
-  <a href="portal.html">Back to Volunteer Portal</a>
-</section>
-<main class="kiosk" id="personal-checkin" qfp-protected hidden>
-  <p><a href="portal.html">Back to Volunteer Portal</a></p>
-  <h1>Volunteer check-in</h1>
-  <p>Enter your name and the contact information you gave the pantry.</p>
-  <form id="personal-checkin-form" class="qfp-personal-form">
-    <label>First name <input name="first" autocomplete="given-name" required maxlength="80"></label>
-    <label>Last name <input name="last" autocomplete="family-name" required maxlength="80"></label>
-    <label>Email address or phone number <input name="contact" autocapitalize="none" required maxlength="180"></label>
-    <div>
-      <button type="submit" name="direction" value="In">Sign in</button>
-      <button type="submit" name="direction" value="Out">Sign out</button>
-    </div>
-    <p id="personal-checkin-status" role="status"></p>
-  </form>
-</main>
-<div id="qfp-protected" qfp-protected hidden style="display:contents">
 <nav class="sitenav">
   <a class="brand" href="portal.html">&#x1F955; Volunteer Portal</a>
   <div class="links">
@@ -213,7 +192,7 @@
   <div class="khead">
     <img src="qfp_trans.png" alt="Quakertown Food Pantry" class="klogo" onerror="this.style.display='none'">
     <h1>Volunteer Sign-In</h1>
-    <p>Welcome! Tap your name to sign in — and tap it again when you leave to sign out.</p>
+    <p id="checkin-instructions">Record your volunteer time.</p>
   </div>
 
   <div id="banner" class="banner" style="display:none;"></div>
@@ -226,6 +205,42 @@
     <div class="clock" id="clock">--:--</div>
   </div>
 
+  <section id="qfp-gate" aria-label="Pantry access">
+    <p>Enter the volunteer code to sign in or out.</p>
+  </section>
+
+  <section id="personal-checkin" qfp-protected hidden aria-label="Personal check-in">
+    <div class="sectitle arrive"><h2>&#128075; Arriving?</h2></div>
+    <div class="namegrid">
+      <button class="namebtn" type="button" data-personal-direction="In">
+        <span class="nm">Sign in</span>
+        <span class="sub">Record your arrival</span>
+      </button>
+    </div>
+    <div class="sectitle leave"><h2>&#128682; Leaving?</h2></div>
+    <div class="namegrid">
+      <button class="namebtn in" type="button" data-personal-direction="Out">
+        <span class="nm">Sign out</span>
+        <span class="sub">Record your departure</span>
+      </button>
+    </div>
+    <p id="personal-checkin-status" class="banner" role="status"></p>
+    <div class="findwrap" id="personal-details" hidden>
+      <h2 class="findtitle" id="personal-action-title"></h2>
+      <p class="findhint">Use the name and contact information you gave the pantry.</p>
+      <form id="personal-checkin-form" class="qfp-personal-form">
+        <div class="field"><label for="personal-first">First name</label><input id="personal-first" name="first" autocomplete="given-name" required maxlength="80"></div>
+        <div class="field"><label for="personal-last">Last name</label><input id="personal-last" name="last" autocomplete="family-name" required maxlength="80"></div>
+        <div class="field"><label for="personal-contact">Email address or phone number</label><input id="personal-contact" name="contact" autocapitalize="none" required maxlength="180"></div>
+        <div class="mactions">
+          <button type="button" class="btn ghost" id="personal-cancel">Cancel</button>
+          <button type="submit" class="btn green" id="personal-submit">Sign in</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <div id="qfp-protected" qfp-protected hidden>
   <div id="main">
     <div class="sectitle arrive">
       <h2 id="schedTitle">&#128075; Arriving? Tap your name</h2>
@@ -260,6 +275,7 @@
     </details>
   </div>
 
+  </div>
   <div class="foot">Quakertown Food Pantry &middot; 101 N. Third Street</div>
 </div>
 
@@ -357,10 +373,10 @@
   </div>
 </div>
 
-</div>
 <script>
 QFP.gate('attendance', function(){
   'use strict';
+  document.getElementById('checkin-instructions').textContent = 'Welcome! Tap your name to sign in, then tap it again when you leave to sign out.';
 
   /* ===== CONFIG ===== */
   var SUPERVISORS_GID = '502386465';
@@ -1088,28 +1104,66 @@ QFP.gate('attendance', function(){
   }
 }, function () {
   var panel = document.getElementById('personal-checkin');
+  var details = document.getElementById('personal-details');
   var form = document.getElementById('personal-checkin-form');
   var status = document.getElementById('personal-checkin-status');
-  var buttons = Array.from(form.querySelectorAll('button'));
+  var submit = document.getElementById('personal-submit');
+  var cancel = document.getElementById('personal-cancel');
+  var actions = Array.from(panel.querySelectorAll('[data-personal-direction]'));
+  var direction = '';
+  var activeAction;
   panel.hidden = false;
+  document.getElementById('checkin-instructions').textContent = 'Volunteer names are visible on the pantry kiosk.';
+  var eastern = { timeZone: 'America/New_York' };
+  var dayFormat = new Intl.DateTimeFormat('en-US', { ...eastern, dateStyle: 'full' });
+  var timeFormat = new Intl.DateTimeFormat('en-US', { ...eastern, timeStyle: 'short' });
+  function tickPersonalClock() {
+    var now = new Date();
+    document.getElementById('shiftDay').textContent = dayFormat.format(now);
+    document.getElementById('clock').textContent = timeFormat.format(now);
+  }
+  tickPersonalClock();
+  setInterval(tickPersonalClock, 1000);
+  actions.forEach(function(button) {
+    button.addEventListener('click', function() {
+      activeAction = button;
+      direction = button.dataset.personalDirection;
+      var label = direction === 'In' ? 'Sign in' : 'Sign out';
+      submit.textContent = label;
+      document.getElementById('personal-action-title').textContent = label;
+      status.textContent = '';
+      details.hidden = false;
+      document.getElementById('personal-first').focus();
+    });
+  });
+  function closeDetails() {
+    form.reset();
+    details.hidden = true;
+    activeAction.focus();
+  }
+  cancel.addEventListener('click', function() {
+    status.textContent = '';
+    closeDetails();
+  });
   form.addEventListener('submit', async function(event) {
     event.preventDefault();
-    if (!event.submitter) return;
-    var direction = event.submitter.value;
     var fields = Object.fromEntries(new FormData(form));
+    var buttons = actions.concat(submit, cancel);
     buttons.forEach(function(button){ button.disabled = true; });
     status.textContent = 'Submitting…';
     try {
       await QFP.request('personalAttendance', { ...fields, direction });
       status.textContent = direction === 'In' ? 'Your sign-in was recorded.' : 'Your sign-out was recorded.';
-      form.reset();
+      buttons.forEach(function(button){ button.disabled = false; });
+      closeDetails();
     } catch (error) {
       status.textContent = error.message;
+      status.setAttribute('tabindex', '-1');
+      status.focus();
     } finally {
       buttons.forEach(function(button){ button.disabled = false; });
     }
   });
-  QFP.controls(panel, 'attendance', true);
 });
 </script>
 </body>
