@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <title>Volunteer Sign In · Quakertown Food Pantry</title>
+  <link rel="icon" type="image/x-icon" href="carrot.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="carrot.png">
+<style>
+  :root{
+    --ink:#1A1A1A; --cream:#F5F3ED; --warm-gray:#6B6560; --light-gray:#B5B0A8;
+    --border:#E5E2DB; --orange:#E8751A; --orange-pale:#FFF0E0;
+    --green:#1B8A2A; --green-pale:#DCFADE; --blue:#2B7CB5; --blue-pale:#DBEDF9;
+    --pink:#C75B6B; --pink-pale:#FCE8EB; --red:#C0392B;
+    --radius:16px;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  body{font-family:-apple-system,'Segoe UI',system-ui,sans-serif;
+    background:linear-gradient(170deg,#FFF5EB 0%,var(--cream) 45%,var(--green-pale) 100%);
+    min-height:100vh;color:var(--ink);-webkit-font-smoothing:antialiased;}
+  .kiosk{max-width:860px;margin:0 auto;padding:22px 22px 80px;}
+
+  /* Site menu bar (same on every volunteer page) */
+  .sitenav{display:flex;align-items:center;gap:10px;padding:10px 20px;background:#fff;border-bottom:1px solid var(--border);position:sticky;top:0;z-index:50;}
+  .sitenav .brand{font-weight:800;color:var(--ink);text-decoration:none;font-size:17px;margin-right:auto;white-space:nowrap;}
+  .sitenav .links{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;}
+  .sitenav .links a{color:var(--warm-gray);text-decoration:none;font-weight:600;font-size:14px;padding:7px 12px;border-radius:999px;}
+  .sitenav .links a:hover{background:#f1f2f4;color:var(--ink);}
+  .sitenav .links a.on{background:var(--green-pale);color:#0f5e1b;}
+  .sitenav .links a.sos{background:var(--red);color:#fff;}
+  @media(max-width:560px){ .sitenav .links a{padding:6px 8px;font-size:13px;} }
+
+  .khead{text-align:center;margin-bottom:22px;}
+  .kback{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--warm-gray);text-decoration:none;margin-bottom:14px;}
+  .kback:hover{color:var(--ink);}
+  .klogo{height:70px;width:auto;margin-bottom:10px;}
+  .khead h1{font-size:26px;font-weight:750;letter-spacing:-.6px;}
+  .khead p{font-size:15px;color:var(--warm-gray);font-weight:500;}
+
+  .shiftcard{background:#fff;border:2px solid var(--green-pale);border-radius:var(--radius);
+    padding:18px 22px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:24px;}
+  .shiftcard .day{font-size:20px;font-weight:750;letter-spacing:-.3px;}
+  .shiftcard .meta{font-size:14px;color:var(--warm-gray);}
+  .shiftcard .clock{margin-left:auto;font-size:26px;font-weight:750;color:var(--green);font-variant-numeric:tabular-nums;}
+  .shiftcard.closed{border-color:var(--border);}
+
+  .banner{background:var(--orange-pale);border:1px solid #F3CBA0;color:#8a4a12;border-radius:12px;padding:10px 14px;font-size:13px;margin-bottom:20px;text-align:center;}
+
+  .sectitle{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 12px;}
+  .sectitle h2{font-size:17px;font-weight:750;}
+  .sectitle .hint{font-size:13px;color:var(--warm-gray);}
+
+  .namegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;}
+  .namebtn{background:#fff;border:2px solid var(--border);border-radius:14px;padding:20px;text-align:left;
+    font:inherit;cursor:pointer;transition:all .15s;display:flex;flex-direction:column;gap:3px;}
+  .namebtn:hover{border-color:var(--green);transform:translateY(-2px);box-shadow:0 6px 18px rgba(0,0,0,.07);}
+  .namebtn:active{transform:translateY(0);}
+  .namebtn .nm{font-size:19px;font-weight:700;}
+  .namebtn .sub{font-size:13px;color:var(--warm-gray);}
+  .namebtn.done{background:#F3F8F3;border-color:var(--green-pale);cursor:default;}
+  .namebtn.done:hover{transform:none;box-shadow:none;}
+  .namebtn.done .nm{color:var(--green);}
+  .namebtn .tick{font-size:13px;font-weight:700;color:var(--green);}
+  .rtag{display:inline-block;font-size:12px;font-weight:700;padding:3px 9px;border-radius:100px;}
+  .rtag.pantry{background:var(--green-pale);color:#0f5e1b;}
+  .rtag.sup{background:#EDE4F7;color:#5b2d8a;}
+  .rtag.gah{background:var(--blue-pale);color:#14517a;}
+  .rtag.packer{background:var(--orange-pale);color:#8a4a12;}
+  .rtag.freezer{background:#e3eefc;color:#1d4e89;}
+  .rtag.holiday{background:#FCE8EB;color:#9b2f43;}
+  /* signed-in (still here) — amber, still tappable to sign out */
+  .namebtn.in{background:#FFF8E8;border-color:#E8A96A;}
+  .namebtn.in .nm{color:#8a4a12;}
+  .namebtn.in .tick{color:#8a4a12;}
+  /* signed-out (done for the day) */
+  .namebtn.out{background:#F3F8F3;border-color:var(--green-pale);cursor:default;opacity:.8;}
+  .namebtn.out:hover{transform:none;box-shadow:none;}
+  .namebtn.out .nm{color:var(--green);}
+
+  .divider{display:flex;align-items:center;gap:12px;color:var(--warm-gray);font-size:14px;margin:28px 0 14px;}
+  .divider::before,.divider::after{content:"";flex:1;height:1px;background:var(--border);}
+
+  .search{width:100%;padding:20px 56px 20px 58px;border:3px solid var(--green);border-radius:16px;font:inherit;font-size:24px;font-weight:600;background:#fff;box-shadow:0 4px 14px rgba(0,0,0,.06);}
+  .search:focus{outline:none;box-shadow:0 0 0 5px rgba(42,140,59,.18);}
+  .search::placeholder{color:#9aa39b;font-weight:500;}
+  .findwrap{margin-top:30px;background:#fff;border:2px solid var(--border);border-radius:18px;padding:18px 18px 16px;}
+  .findtitle{font-size:20px;font-weight:750;margin:0 0 12px;}
+  .findwrap .results{margin:14px 0 0;}
+  .findbox{position:relative;margin:0;}
+  .findicon{position:absolute;left:20px;top:50%;transform:translateY(-50%);font-size:24px;pointer-events:none;}
+  .clearq{position:absolute;right:12px;top:50%;transform:translateY(-50%);width:40px;height:40px;border-radius:50%;border:0;background:#eef1ee;font-size:24px;line-height:1;color:#555;cursor:pointer;}
+  .findhint{font-size:14px;color:var(--warm-gray);margin:0 0 18px 4px;}
+  .results{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;}
+  .results:empty{display:none;}
+  .results .rhead{grid-column:1/-1;font-size:14px;font-weight:700;color:var(--warm-gray);margin:4px 0 -2px;}
+  .sectitle.arrive h2{color:var(--green);}
+  .sectitle.leave{margin-top:30px;}
+  .sectitle.leave h2{color:#8a4a12;}
+  .sectitle h2{font-size:20px;}
+  .namegrid:empty{display:none;}
+  .emptynote{grid-column:1/-1;font-size:15px;color:var(--warm-gray);background:#fff;border:2px dashed var(--border);border-radius:14px;padding:14px 18px;}
+  .morebtns{margin-top:22px;}
+  .morebtns .newbtn{margin-top:0;}
+  details.herebar summary{font-size:15px;font-weight:750;cursor:pointer;color:var(--warm-gray);list-style:none;}
+  details.herebar summary::-webkit-details-marker{display:none;}
+  details.herebar summary::before{content:"\25B8  ";}
+  details.herebar[open] summary::before{content:"\25BE  ";}
+  details.herebar[open] summary{margin-bottom:10px;}
+  .nomatch{grid-column:1/-1;font-size:16px;color:#555;background:#fff;border:2px solid var(--border);border-radius:14px;padding:16px 18px;}
+
+  .newbtn{width:100%;margin-top:24px;background:var(--orange-pale);border:2px dashed #E8A96A;color:#8a4a12;
+    border-radius:14px;padding:20px;font:inherit;font-size:18px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;}
+  .newbtn:hover{background:#FDE7CF;}
+
+  .herebar{margin-top:26px;background:#fff;border:2px solid var(--border);border-radius:14px;padding:16px 20px;}
+  .herebar h3{font-size:15px;font-weight:750;margin-bottom:8px;}
+  .herechips{display:flex;flex-wrap:wrap;gap:8px;}
+  .herechip{background:var(--green-pale);color:#0f5e1b;border-radius:100px;padding:5px 12px;font-size:13px;font-weight:600;}
+  .herebar .none{color:var(--light-gray);font-size:14px;}
+
+  /* Welcome overlay */
+  .welcome{position:fixed;inset:0;background:rgba(27,138,42,.97);display:none;align-items:center;justify-content:center;z-index:60;color:#fff;text-align:center;padding:24px;}
+  .welcome.show{display:flex;}
+  .welcome .pop{animation:pop .4s cubic-bezier(.2,.8,.3,1.2);}
+  @keyframes pop{0%{transform:scale(.6);opacity:0}100%{transform:scale(1);opacity:1}}
+  .welcome .big{font-size:90px;line-height:1;}
+  .welcome h2{font-size:44px;margin:12px 0 6px;}
+  .welcome p{font-size:20px;opacity:.92;}
+
+  /* Modal */
+  .overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:70;align-items:center;justify-content:center;padding:20px;}
+  .overlay.show{display:flex;}
+  .modal{background:#fff;border-radius:16px;max-width:460px;width:100%;padding:26px;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+  .modal h3{font-size:21px;font-weight:750;margin-bottom:4px;}
+  .modal .sub{color:var(--warm-gray);font-size:14px;margin-bottom:16px;}
+  .field{display:flex;flex-direction:column;gap:5px;margin-bottom:13px;}
+  .field label{font-size:13px;font-weight:700;}
+  .field input{font:inherit;font-size:17px;padding:12px 14px;border:2px solid var(--border);border-radius:10px;}
+  .field input:focus{outline:none;border-color:var(--green);}
+  .field input.bad{border-color:#C0392B;}
+  .ferr{font-size:13px;color:#C0392B;font-weight:600;min-height:0;}
+  .ferr button{font:inherit;font-weight:700;color:var(--green);background:none;border:0;text-decoration:underline;cursor:pointer;padding:0;}
+  .noemail{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--warm-gray);margin:-6px 0 13px;}
+  .noemail input{width:20px;height:20px;}
+  .mactions{display:flex;gap:10px;justify-content:flex-end;margin-top:4px;}
+  .btn{border:none;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;padding:12px 20px;font-size:16px;}
+  .btn.green{background:var(--green);color:#fff;}
+  .btn.ghost{background:#fff;border:1px solid var(--border);color:var(--ink);}
+
+  .foot{text-align:center;margin-top:34px;font-size:12px;color:var(--light-gray);}
+  .hidden{display:none!important;}
+
+  /* Manual time entry */
+  .manbtn{width:100%;margin-top:12px;background:var(--blue-pale);border:2px dashed #8BBBE0;color:#14517a;
+    border-radius:14px;padding:18px;font:inherit;font-size:17px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px;}
+  .manbtn:hover{background:#CFE5F6;}
+  .modal.wide{max-width:560px;max-height:92vh;overflow-y:auto;}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .mres{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;}
+  .mres button{font:inherit;font-size:14px;font-weight:600;border:2px solid var(--border);background:#fff;border-radius:999px;padding:6px 12px;cursor:pointer;}
+  .mres button:hover{border-color:var(--green);}
+  .picked{background:var(--green-pale);color:#0f5e1b;border-radius:10px;padding:8px 12px;font-weight:700;font-size:15px;margin-top:6px;}
+  .roles{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+  .roles button{font:inherit;font-size:15px;font-weight:700;border:2px solid var(--border);background:#fff;border-radius:12px;padding:12px;cursor:pointer;text-align:left;}
+  .roles button.on{border-color:var(--green);background:var(--green-pale);color:#0f5e1b;}
+  .merr{color:var(--red);font-size:14px;font-weight:600;min-height:18px;margin:2px 0 8px;}
+
+  @media(max-width:500px){
+    .kiosk{padding:26px 14px 60px;}
+    .shiftcard .clock{margin-left:0;}
+  }
+</style>
+  <link rel="stylesheet" href="qfp-home.css">
+  <script src="qfp-home-config.js"></script>
+  <script src="qfp-home.js"></script>
+</head>
+<body>
+<nav class="sitenav">
+  <a class="brand" href="homeportal.html">&#x1F955; Volunteer Portal</a>
+  <div class="links">
+    <a href="homeportal.html">Portal</a>
+    <a href="homesignup.html">Sign Up</a>
+    <a href="homecheckin.html" class="on">Sign In</a>
+    <a href="apply.html">Apply</a>
+    <a href="homehandbook.html">Handbook</a>
+    <a href="emergency.html" class="sos">&#9888;&#65039; Emergency</a>
+  </div>
+</nav>
+<div class="kiosk">
+  <div class="khead">
+    <img src="qfp_trans.png" alt="Quakertown Food Pantry" class="klogo" onerror="this.style.display='none'">
+    <h1>Volunteer Sign-In</h1>
+    <p id="checkin-instructions">Record your volunteer time.</p>
+  </div>
+
+  <div id="banner" class="banner" style="display:none;"></div>
+
+  <div class="shiftcard" id="shiftCard">
+    <div>
+      <div class="day" id="shiftDay">Today</div>
+      <div class="meta" id="shiftMeta"></div>
+    </div>
+    <div class="clock" id="clock">--:--</div>
+  </div>
+
+
+  <section id="personal-checkin" aria-label="Personal check-in">
+    <div class="sectitle arrive"><h2>&#128075; Arriving?</h2></div>
+    <div class="namegrid">
+      <button class="namebtn" type="button" data-personal-direction="In">
+        <span class="nm">Sign in</span>
+        <span class="sub">Record your arrival</span>
+      </button>
+    </div>
+    <div class="sectitle leave"><h2>&#128682; Leaving?</h2></div>
+    <div class="namegrid">
+      <button class="namebtn in" type="button" data-personal-direction="Out">
+        <span class="nm">Sign out</span>
+        <span class="sub">Record your departure</span>
+      </button>
+    </div>
+    <p id="personal-checkin-status" class="banner" role="status"></p>
+    <div class="findwrap" id="personal-details" hidden>
+      <h2 class="findtitle" id="personal-action-title"></h2>
+      <p class="findhint">Use the name and contact information you gave the pantry.</p>
+      <form id="personal-checkin-form" class="qfp-personal-form">
+        <div class="field"><label for="personal-first">First name</label><input id="personal-first" name="first" autocomplete="given-name" required maxlength="80"></div>
+        <div class="field"><label for="personal-last">Last name</label><input id="personal-last" name="last" autocomplete="family-name" required maxlength="80"></div>
+        <div class="field"><label for="personal-contact">Email address or phone number</label><input id="personal-contact" name="contact" autocapitalize="none" required maxlength="180"></div>
+        <div class="mactions">
+          <button type="button" class="btn ghost" id="personal-cancel">Cancel</button>
+          <button type="submit" class="btn green" id="personal-submit">Sign in</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <div class="foot">Quakertown Food Pantry &middot; 101 N. Third Street</div>
+</div>
+
+<script>
+(function () {
+  var panel = document.getElementById('personal-checkin');
+  var details = document.getElementById('personal-details');
+  var form = document.getElementById('personal-checkin-form');
+  var status = document.getElementById('personal-checkin-status');
+  var submit = document.getElementById('personal-submit');
+  var cancel = document.getElementById('personal-cancel');
+  var actions = Array.from(panel.querySelectorAll('[data-personal-direction]'));
+  var direction = '';
+  var activeAction;
+  var eastern = { timeZone: 'America/New_York' };
+  var dayFormat = new Intl.DateTimeFormat('en-US', { ...eastern, dateStyle: 'full' });
+  var timeFormat = new Intl.DateTimeFormat('en-US', { ...eastern, timeStyle: 'short' });
+  function tickPersonalClock() {
+    var now = new Date();
+    document.getElementById('shiftDay').textContent = dayFormat.format(now);
+    document.getElementById('clock').textContent = timeFormat.format(now);
+  }
+  tickPersonalClock();
+  setInterval(tickPersonalClock, 1000);
+  actions.forEach(function(button) {
+    button.addEventListener('click', function() {
+      activeAction = button;
+      direction = button.dataset.personalDirection;
+      var label = direction === 'In' ? 'Sign in' : 'Sign out';
+      submit.textContent = label;
+      document.getElementById('personal-action-title').textContent = label;
+      status.textContent = '';
+      details.hidden = false;
+      document.getElementById('personal-first').focus();
+    });
+  });
+  function closeDetails() {
+    form.reset();
+    details.hidden = true;
+    activeAction.focus();
+  }
+  cancel.addEventListener('click', function() {
+    status.textContent = '';
+    closeDetails();
+  });
+  form.addEventListener('submit', async function(event) {
+    event.preventDefault();
+    var fields = Object.fromEntries(new FormData(form));
+    var buttons = actions.concat(submit, cancel);
+    buttons.forEach(function(button){ button.disabled = true; });
+    status.textContent = 'Submitting…';
+    try {
+      await QFPHome.request('personalAttendance', { ...fields, direction });
+      status.textContent = direction === 'In' ? 'Your sign-in was recorded.' : 'Your sign-out was recorded.';
+      buttons.forEach(function(button){ button.disabled = false; });
+      closeDetails();
+    } catch (error) {
+      status.textContent = error.message;
+      status.setAttribute('tabindex', '-1');
+      status.focus();
+    } finally {
+      buttons.forEach(function(button){ button.disabled = false; });
+    }
+  });
+})();
+</script>
+</body>
+</html>

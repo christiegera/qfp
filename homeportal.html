@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Volunteer Portal · Quakertown Food Pantry</title>
+  <link rel="icon" type="image/x-icon" href="carrot.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="carrot.png">
+<style>
+  :root{
+    --ink:#1A1A1A; --cream:#F5F3ED; --warm-gray:#6B6560; --light-gray:#B5B0A8;
+    --border:#E5E2DB; --orange:#E8751A; --orange-pale:#FFF0E0;
+    --green:#1B8A2A; --green-pale:#DCFADE; --blue:#2B7CB5; --blue-pale:#DBEDF9;
+    --red:#C0392B; --red-pale:#FDECEA;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;}
+  html,body{height:100%;}
+  body{font-family:-apple-system,'Segoe UI',system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased;
+    background:linear-gradient(170deg,#FFF5EB 0%,var(--cream) 45%,var(--green-pale) 100%);
+    display:flex;flex-direction:column;min-height:100vh;}
+
+  /* Site menu bar (same on every volunteer page) */
+  .sitenav{display:flex;align-items:center;gap:10px;padding:10px 20px;background:#fff;border-bottom:1px solid var(--border);flex:0 0 auto;}
+  .sitenav .brand{font-weight:800;color:var(--ink);text-decoration:none;font-size:17px;margin-right:auto;white-space:nowrap;}
+  .sitenav .links{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;}
+  .sitenav .links a{color:var(--warm-gray);text-decoration:none;font-weight:600;font-size:14px;padding:7px 12px;border-radius:999px;}
+  .sitenav .links a:hover{background:#f1f2f4;color:var(--ink);}
+  .sitenav .links a.on{background:var(--orange-pale);color:var(--orange);}
+  .sitenav .links a.sos{background:var(--red);color:#fff;}
+
+  /* Landscape: two columns that fill the screen */
+  .wrap{flex:1 1 auto;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:22px;padding:22px 24px 14px;max-width:1500px;width:100%;margin:0 auto;min-height:0;}
+  .left,.right{display:flex;flex-direction:column;gap:14px;min-height:0;}
+
+  .hello{display:flex;align-items:center;gap:16px;}
+  .hello img{height:64px;width:auto;}
+  .hello h1{font-size:28px;font-weight:800;letter-spacing:-.6px;line-height:1.1;}
+  .hello p{color:var(--warm-gray);font-weight:600;font-size:15px;margin-top:2px;}
+  .hello .clock{margin-left:auto;text-align:right;}
+  .hello .clock b{display:block;font-size:30px;color:var(--green);font-variant-numeric:tabular-nums;}
+  .hello .clock span{font-size:13px;color:var(--warm-gray);font-weight:600;}
+
+  .big{flex:1 1 0;min-height:110px;display:flex;align-items:center;gap:20px;text-decoration:none;color:var(--ink);
+    background:#fff;border:2px solid var(--border);border-left:10px solid var(--c);border-radius:18px;padding:18px 24px;
+    box-shadow:0 4px 16px rgba(0,0,0,.05);transition:transform .12s,box-shadow .12s;}
+  .big:active{transform:scale(.99);}
+  .big:hover{box-shadow:0 8px 22px rgba(0,0,0,.09);}
+  .big .ic{font-size:44px;line-height:1;flex:0 0 auto;}
+  .big h2{font-size:25px;font-weight:800;letter-spacing:-.4px;}
+  .big p{color:var(--warm-gray);font-size:15px;font-weight:500;margin-top:3px;}
+  .big .go{margin-left:auto;font-weight:800;color:var(--c);font-size:16px;white-space:nowrap;}
+  .big.signin{--c:var(--green);}
+  .big.signup{--c:var(--orange);}
+  .big.sos{--c:var(--red);background:var(--red-pale);border-color:#F3C1BB;border-left-color:var(--red);flex:0 0 auto;min-height:0;padding:14px 24px;}
+  .big.sos h2{color:var(--red);font-size:22px;}
+  .big.sos .ic{font-size:36px;}
+
+  .rtitle{font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.8px;color:var(--warm-gray);margin-top:4px;}
+  .tiles{flex:1 1 auto;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:12px;min-height:0;}
+  .tile{display:flex;align-items:center;gap:14px;text-decoration:none;color:var(--ink);background:#fff;border:2px solid var(--border);
+    border-radius:16px;padding:14px 16px;min-height:72px;transition:border-color .12s;}
+  .tile:hover{border-color:var(--blue);}
+  .tile .ic{font-size:28px;flex:0 0 auto;width:40px;text-align:center;}
+  .tile h3{font-size:16px;font-weight:750;}
+  .tile p{font-size:13px;color:var(--warm-gray);margin-top:2px;}
+
+  .foot{flex:0 0 auto;text-align:center;font-size:12px;color:var(--light-gray);padding:6px 0 12px;}
+
+  /* Portrait / phones: stack the columns */
+  @media (max-width:900px), (orientation:portrait){
+    .wrap{grid-template-columns:1fr;flex:0 0 auto;min-height:auto;}
+    .left,.right{min-height:auto;}
+    .big{flex:0 0 auto;}
+    .tiles{flex:0 0 auto;grid-auto-rows:auto;}
+  }
+  @media (max-width:560px){
+    .sitenav .links a{padding:6px 8px;font-size:13px;}
+    .tiles{grid-template-columns:1fr;}
+    .hello .clock{display:none;}
+  }
+</style>
+</head>
+<body>
+  <nav class="sitenav">
+    <a class="brand" href="homeportal.html">&#x1F955; Volunteer Portal</a>
+    <div class="links">
+      <a href="homeportal.html" class="on">Portal</a>
+      <a href="homesignup.html">Sign Up</a>
+      <a href="homecheckin.html">Sign In</a>
+      <a href="apply.html">Apply</a>
+      <a href="homehandbook.html">Handbook</a>
+      <a href="emergency.html" class="sos">&#9888;&#65039; Emergency</a>
+    </div>
+  </nav>
+
+  <main class="wrap">
+    <section class="left">
+      <div class="hello">
+        <img src="qfp_trans.png" alt="Quakertown Food Pantry" onerror="this.style.display='none'">
+        <div>
+          <h1>&#128075; Welcome, volunteers!</h1>
+          <p>Quakertown Food Pantry &middot; Volunteer Portal</p>
+        </div>
+        <div class="clock"><b id="clock">--:--</b><span id="date"></span></div>
+      </div>
+
+      <a class="big signin" href="homecheckin.html">
+        <span class="ic">&#9989;</span>
+        <div><h2>Sign In / Sign Out</h2><p>Tap your name when you arrive and again when you leave</p></div>
+        <span class="go">Tap &rarr;</span>
+      </a>
+      <a class="big signup" href="homesignup.html">
+        <span class="ic">&#128197;</span>
+        <div><h2>Sign Up for Shifts</h2><p>Pick the days you can help</p></div>
+        <span class="go">Tap &rarr;</span>
+      </a>
+      <a class="big sos" href="emergency.html">
+        <span class="ic">&#128680;</span>
+        <div><h2>Emergency</h2><p>What to do and who to call</p></div>
+        <span class="go">Tap &rarr;</span>
+      </a>
+    </section>
+
+    <section class="right">
+      <div class="rtitle">Volunteer resources</div>
+      <div class="tiles">
+        <a class="tile" href="apply.html"><span class="ic">&#128221;</span><div><h3>Apply to Volunteer</h3><p>Volunteer application form</p></div></a>
+        <a class="tile" href="homehandbook.html#shifts"><span class="ic">&#128338;</span><div><h3>Shift Schedule</h3><p>Supervisors &amp; backups</p></div></a>
+        <a class="tile" href="homehandbook.html#civil-rights"><span class="ic">&#9878;&#65039;</span><div><h3>Civil Rights Training</h3><p>Annual requirement</p></div></a>
+        <a class="tile" href="homehandbook.html#contacts"><span class="ic">&#128222;</span><div><h3>Contact Lists</h3><p>Board, supervisors &amp; volunteers</p></div></a>
+        <a class="tile" href="homehandbook.html#duties"><span class="ic">&#129529;</span><div><h3>Duties &amp; Roles</h3><p>Who does what</p></div></a>
+        <a class="tile" href="homehandbook.html#policies"><span class="ic">&#128220;</span><div><h3>Policy Statements</h3><p>Board-approved policies</p></div></a>
+        <a class="tile" href="homehandbook.html"><span class="ic">&#128216;</span><div><h3>Volunteer Handbook</h3><p>Mission, history, cleaning &amp; more</p></div></a>
+        <a class="tile" href="orientation.html"><span class="ic">&#127891;</span><div><h3>Orientation Cheat Sheet</h3><p>New volunteers &middot; print-friendly</p></div></a>
+      </div>
+    </section>
+  </main>
+
+  <div class="foot">Quakertown Food Pantry &middot; 101 N. Third Street &middot; quakertownfoodpantry@gmail.com</div>
+
+<script>
+  function tick(){
+    var n=new Date();
+    document.getElementById('clock').textContent=n.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit'});
+    document.getElementById('date').textContent=n.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  }
+  tick(); setInterval(tick,1000);
+</script>
+</body>
+</html>
