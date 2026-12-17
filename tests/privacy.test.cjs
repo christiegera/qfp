@@ -126,7 +126,8 @@ test('attendance requires a session and kiosk enrollment is single-use', () => {
   sheets['Volunteer Shift Sign-in'] = [['First Name', 'Action'], ['Fictional Volunteer', 'In']];
   const attendance = { action: 'csv', scope: 'kiosk', sheet: '3407479' };
   assert.throws(() => dispatch(attendance), /access code/);
-  const kiosk = dispatch({ action: 'unlock', scope: 'attendance', code: 'fixture-kiosk' });
+  assert.throws(() => dispatch({ action: 'unlock', scope: 'kiosk', code: 'fixture-volunteer' }), /did not match/);
+  const kiosk = dispatch({ action: 'unlock', scope: 'kiosk', code: 'fixture-kiosk' });
   assert.throws(() => dispatch({ action: 'unlock', scope: 'attendance', code: 'fixture-kiosk' }), /did not match/);
   assert.match(dispatch({ ...attendance, token: kiosk.token }), /Fictional Volunteer/);
   const volunteer = dispatch({ action: 'unlock', scope: 'attendance', code: 'fixture-volunteer' });
@@ -145,12 +146,11 @@ test('a volunteer can submit their own check-in or check-out without fetching at
     action: 'personalAttendance', first: 'Fixture Person', last: 'Sample',
     contact: 'fixture@example.invalid', direction: 'In'
   };
-  assert.throws(() => dispatch(request), /access code/);
   const { token } = dispatch({ action: 'unlock', scope: 'attendance', code: 'fixture-volunteer' });
   assert.equal(dispatch({ action: 'session', scope: 'attendance', token }).kiosk, false);
-  assert.throws(() => dispatch({ ...request, token, contact: 'other@example.invalid' }), /could not match/);
-  assert.equal(Object.keys(dispatch({ ...request, token })).length, 0);
-  assert.equal(Object.keys(dispatch({ ...request, token, contact: '(215) 555-0100', direction: 'Out' })).length, 0);
+  assert.throws(() => dispatch({ ...request, contact: 'other@example.invalid' }), /could not match/);
+  assert.equal(Object.keys(dispatch(request)).length, 0);
+  assert.equal(Object.keys(dispatch({ ...request, contact: '(215) 555-0100', direction: 'Out' })).length, 0);
   assert.equal(submissions.length, 2);
   assert.equal(submissions[0]['entry.164624243'], 'Fixture Person');
   assert.equal(submissions[0]['entry.1969595392'], 'fixture@example.invalid');

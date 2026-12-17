@@ -42,7 +42,8 @@
       button.textContent = 'Forget access on this device';
     } else {
       const label = document.createElement('label');
-      label.textContent = scope === 'board' ? 'Smart board setup code' : 'Volunteer or pantry kiosk code';
+      label.textContent = scope === 'board' ? 'Smart board setup code' :
+        scope === 'kiosk' ? 'Pantry kiosk setup code' : 'Volunteer access code';
       input = document.createElement('input');
       input.type = 'password';
       input.required = true;
@@ -86,17 +87,18 @@
     }
     try {
       if (!token) throw new Error('Enter the pantry access code to continue.');
-      const session = await request('session', { scope });
+      await request('session', { scope });
       panel.hidden = true;
-      if (personal && !session.kiosk) {
+      content.hidden = false;
+      start();
+    } catch (error) {
+      if (personal) {
+        panel.hidden = true;
         personal();
       } else {
-        content.hidden = false;
-        start();
+        message(panel, error.message);
+        controls(panel, scope, false);
       }
-    } catch (error) {
-      message(panel, error.message);
-      controls(panel, scope, false);
     }
   }
 

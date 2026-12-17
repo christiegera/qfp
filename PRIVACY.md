@@ -1,6 +1,6 @@
 # Volunteer privacy release
 
-This branch can ship independently from the Operations Center. It keeps the public portal, signup, application, handbook, orientation and emergency URLs. Public calendar responses contain counts and generic group reservations. Volunteer access unlocks initials on the calendar, personal check-in and restricted handbook sections. On a phone or home browser, volunteers enter their name and the email or full phone number already on file. The shared attendance screen and attendance feed require enrollment as a pantry kiosk. The smart board has its own device token. Coordinator cancellation requires a separate code.
+This branch can ship independently from the Operations Center. It keeps the public portal, signup, application, handbook, orientation and emergency URLs. Public calendar responses contain counts and generic group reservations. Volunteer access unlocks initials on the calendar and restricted handbook sections. Personal check-in opens without a volunteer code. On a phone or home browser, volunteers enter their name and the email or full phone number already on file. The shared attendance screen and attendance feed require enrollment as a pantry kiosk. The smart board has its own device token. Coordinator cancellation requires a separate code.
 
 ## Prepare a private staging deployment
 
@@ -19,7 +19,7 @@ This branch can ship independently from the Operations Center. It keeps the publ
    | `SIGNUP_FORM_URL`, `CANCEL_FORM_URL`, `ATTENDANCE_FORM_URL` | Dedicated staging Form URLs ending in `/formResponse` |
 
 4. Deploy the web app to execute as the owner and allow the public calendar to reach it. Set its deployment URL in the staging site's `qfp-config.js`. Keep code values, spreadsheet contents and private handbook output out of the shared repository.
-5. Run `node --test tests/privacy.test.cjs`. In staging check the anonymous calendar response, both handbook URLs, public application, volunteer access persistence and forget flow, the iPad, Windows board, remote check-in using both contact methods, and coordinator cancellation. Verify a remote session cannot read attendance or submit through the kiosk endpoint. Test Form writes and downstream automation only with test Forms and test recipients. Enroll each physical device using its corresponding setup code in its persistent browser profile.
+5. Run `node --test tests/privacy.test.cjs`. In staging check the anonymous calendar response, both handbook URLs, public application, volunteer access persistence and forget flow, the iPad, Windows board, remote check-in using both contact methods, and coordinator cancellation. Verify a remote session cannot read attendance or submit through the kiosk endpoint. Test Form writes and downstream automation only with test Forms and test recipients. Enroll the iPad under Staff kiosk setup on the Volunteer Portal, and the smart board from its setup screen. Use the persistent browser profile on each device.
 
 ## Check the older Apps Script calendar
 

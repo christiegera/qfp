@@ -205,9 +205,7 @@
     <div class="clock" id="clock">--:--</div>
   </div>
 
-  <section id="qfp-gate" aria-label="Pantry access">
-    <p>Enter the volunteer code to sign in or out.</p>
-  </section>
+  <section id="qfp-gate" aria-label="Pantry access" hidden></section>
 
   <section id="personal-checkin" qfp-protected hidden aria-label="Personal check-in">
     <div class="sectitle arrive"><h2>&#128075; Arriving?</h2></div>
@@ -374,7 +372,7 @@
 </div>
 
 <script>
-QFP.gate('attendance', function(){
+QFP.gate('kiosk', function(){
   'use strict';
   document.getElementById('checkin-instructions').textContent = 'Welcome! Tap your name to sign in, then tap it again when you leave to sign out.';
 
@@ -1073,7 +1071,7 @@ QFP.gate('attendance', function(){
       var panel = document.getElementById('qfp-gate');
       panel.hidden = false;
       panel.textContent = 'Attendance is unavailable. Reload to try again.';
-      QFP.controls(panel, 'attendance', false);
+
     });
   }
 

@@ -101,7 +101,8 @@ function qfpUnlock_(request, staff) {
     if (attempt >= 15) qfpFail_('wait', 'Too many attempts. Try again in five minutes.');
     const input = String(request.code || '').trim();
     const options = staff ? [['staff', 'COORDINATOR_CODE']] : request.scope === 'board' ?
-      [['board', 'BOARD_SETUP_CODE']] : [['volunteer', 'VOLUNTEER_CODE'], ['kiosk', 'KIOSK_SETUP_CODE']];
+      [['board', 'BOARD_SETUP_CODE']] : request.scope === 'kiosk' ? [['kiosk', 'KIOSK_SETUP_CODE']] :
+      [['volunteer', 'VOLUNTEER_CODE'], ['kiosk', 'KIOSK_SETUP_CODE']];
     for (const [role, property] of options) {
       const expected = properties.getProperty(property);
       if (!expected || !input || qfpDigest_(input) !== qfpDigest_(expected)) continue;
@@ -184,9 +185,7 @@ function qfpDispatch_(request) {
     case 'attendanceWrite':
       qfpRequire_(request, 'kiosk');
       return qfpAttendanceForm_(request.fields);
-    case 'personalAttendance':
-      qfpRequire_(request, 'attendance');
-      return qfpPersonalAttendance_(request);
+    case 'personalAttendance': return qfpPersonalAttendance_(request);
     case 'ownShiftDirectory':
       qfpRequire_(request, 'attendance');
       return qfpMineDirectory_();
@@ -273,12 +272,13 @@ function qfpPersonalAttendance_(request) {
   const last = normalize(request.last);
   const contact = normalize(request.contact);
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
-  if (!first || !last || !contact || !['In', 'Out'].includes(request.direction) ||
+  if (!first || first.length > 80 || !last || last.length > 80 || !contact || contact.length > 180 ||
+      !['In', 'Out'].includes(request.direction) ||
       (!email && (!/^[+()0-9 .-]+$/.test(contact) || phone(contact).length !== 10))) {
     qfpFail_('details', 'Enter your name and the email address or full phone number you gave the pantry.');
   }
   const cache = CacheService.getScriptCache();
-  const attemptsKey = 'personal-attendance:' + qfpDigest_(request.token);
+  const attemptsKey = 'personal-attendance:' + qfpDigest_(JSON.stringify([first, last]));
   const attempts = Number(cache.get(attemptsKey) || 0);
   if (attempts >= 10) qfpFail_('wait', 'Too many attempts. Try again in five minutes.');
   const matches = row => normalize(row[0]) === first && normalize(row[1]) === last &&

@@ -17,3 +17,6 @@
 #personal-checkin-status:empty { display: none; }
 #personal-checkin-status { margin-top: 1rem; }
 .qfp-personal-form { max-width: 32rem; }
+
+.qfp-device-setup { max-width: 65rem; margin: 0 auto; padding: .5rem 1rem; }
+.qfp-device-setup summary { width: fit-content; cursor: pointer; }

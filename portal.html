@@ -140,11 +140,18 @@
     </section>
   </main>
 
-  <div id="deviceAccess"></div>
+  <details id="deviceAccess" class="qfp-device-setup" hidden>
+    <summary>Staff kiosk setup</summary>
+    <div id="kioskSetup"></div>
+  </details>
   <div class="foot">Quakertown Food Pantry &middot; 101 N. Third Street &middot; quakertownfoodpantry@gmail.com</div>
 
 <script>
-  if (!QFP.preview) QFP.controls(document.getElementById("deviceAccess"), "attendance", QFP.hasToken());
+  if (!QFP.preview) {
+    document.getElementById('deviceAccess').hidden = false;
+    QFP.controls(document.getElementById('kioskSetup'), 'kiosk', false);
+    if (QFP.hasToken()) QFP.controls(document.getElementById('kioskSetup'), 'kiosk', true);
+  }
   if (QFP.preview) document.querySelectorAll('a').forEach(function(link){ if (link.getAttribute("href") === "checkin.html") link.href += "?preview";
     else link.addEventListener("click", function(event){ event.preventDefault(); }); });
   function tick(){
