@@ -227,7 +227,7 @@
 
     <div class="morebtns">
       <button class="newbtn" id="newBtn">&#10133; New volunteer? Sign in here</button>
-      <button class="manbtn" id="manBtn">&#9201;&#65039; Forgot to sign in? GAH driver? Enter your time</button>
+      <button class="manbtn" id="manBtn">&#9201;&#65039; Forgot to sign in? Retail Rescue (aka GAH) driver? Enter your time</button>
     </div>
 
     <details class="herebar" id="doneBar">
@@ -296,7 +296,7 @@
 <div class="overlay" id="mOverlay">
   <div class="modal wide">
     <h3>Enter your time</h3>
-    <p class="sub">For GAH drivers, or anyone who forgot to sign in or out.</p>
+    <p class="sub">For Retail Rescue (aka GAH) drivers or anyone who forgot to sign in or out.</p>
 
     <div class="field">
       <label for="mSearch">Your name</label>
@@ -312,7 +312,7 @@
     <div class="field">
       <label>What were you doing?</label>
       <div class="roles" id="mRoles">
-        <button data-r="GAH driver" class="on">&#128666; GAH pickup &amp; delivery</button>
+        <button data-r="GAH driver" class="on">&#128666; Retail Rescue (aka GAH) pickup &amp; delivery</button>
         <button data-r="Pantry shift">&#129365; Pantry shift</button>
         <button data-r="Bag packing">&#128717;&#65039; Bag packing</button>
         <button data-r="Other">&#10024; Other</button>
@@ -590,7 +590,11 @@
   function uid(p){ var f=String(p.first||'').trim().split(/\s+/)[0];
     return ((p.email||'')+'|'+(p.email?f:(p.first+' '+(p.last||'')))).toLowerCase(); }
   function dispName(p){ return p.last ? (p.first+' '+p.last.charAt(0)+'.') : p.first; }
-  function roleTag(p){ return p.role ? '<span class="rtag '+(p.rc||'')+'">'+esc(p.role+(p.store?' · '+p.store:''))+'</span>' : 'Tap to sign in'; }
+  function roleTag(p){
+    if(!p.role) return 'Tap to sign in';
+    var label=p.role.replace(/^GAH\b/, 'Retail Rescue (aka GAH)');
+    return '<span class="rtag '+(p.rc||'')+'">'+esc(label+(p.store?' · '+p.store:''))+'</span>';
+  }
 
   /* ===== render ===== */
   function renderHeader(){

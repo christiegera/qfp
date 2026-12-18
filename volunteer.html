@@ -359,6 +359,12 @@ function rowsToJobs(rows){
 }
 
 var JOBS = [];
+function jobDisplayTitle(title){
+  if (/Retail Rescue\s*\(aka GAH\)/i.test(title)) return title;
+  return title.replace(/\b(?:Grocers Against Hunger\b(?:\s*\(GAH\))?|GAH\b|Retail Rescue\b)/i,
+    function(){ return 'Retail Rescue (aka GAH)'; });
+}
+
 function renderJobs(){
   var box = document.getElementById('jobs');
   var cnt = document.getElementById('jobCount'); if (cnt) cnt.textContent = JOBS.length || '';
@@ -371,7 +377,7 @@ function renderJobs(){
     var sub = [j.when, j.time].filter(Boolean).map(esc).join(' · ');
     return '<div class="job" id="job' + i + '">' +
       '<button type="button" class="job-head" onclick="toggleJob(' + i + ')" aria-expanded="false" aria-controls="det' + i + '">' +
-        '<span class="job-main"><h3>' + esc(j.title) + (j.urgent ? ' <span class="urgent">Urgent</span>' : '') + '</h3>' +
+        '<span class="job-main"><h3>' + esc(jobDisplayTitle(j.title)) + (j.urgent ? ' <span class="urgent">Urgent</span>' : '') + '</h3>' +
           (sub ? '<div class="job-sub">' + sub + '</div>' : '') + '</span>' +
         '<span class="job-go">Details <span class="chev">›</span></span>' +
       '</button>' +
