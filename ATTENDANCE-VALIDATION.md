@@ -7,6 +7,10 @@
 - New volunteer and manual time methods previously checked only for nonempty names. Typed manual time entries also omitted email; scheduled records could carry old signup names and emails. GAH and role lookup could pick the first name/contact match.
 - Home attendance uses `apps-script/Code.gs` in a separate web app, validates exact name and contact, and submits the matched person's data. Previously a one-letter surname in Signups could still pass.
 
+## Rapid repeat taps
+
+The kiosk ignores repeat attendance taps for the same volunteer within five seconds of recording an event. A duplicate In cannot post again while the person is signed in, including through the contact dialog. A repeat Out within five seconds of In does nothing; after five seconds, the existing ten-minute early sign-out confirmation remains. Separate people are not locked out. This is a local kiosk safeguard, not cross-device server-side deduplication. Test by tapping the same volunteer repeatedly immediately after arrival, then verify the form contains one In and no Out.
+
 ## Release
 
 1. Review the branch and test against staging, using the staging setup in HOME-PORTAL.md. Test sign-in, sign-out, new volunteer, manual time backfill, scheduled abbreviated name, and two people sharing contact information. Verify the actual incoming form rows and downstream hours, not just the welcome screen.

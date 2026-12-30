@@ -126,3 +126,32 @@ test('kiosk posts full canonical identity, including typed contact repair, never
     ['Alex','West','new@example.invalid','In']]);
   assert.match(sent[2].how,/updated info/);
 });
+
+test('kiosk ignores immediate repeat sign-in and sign-out taps, while permitting intentional early exit', () => {
+  const html=readFileSync(join(__dirname,'../checkin.html'),'utf8');
+  const funcs=html.slice(html.indexOf('  // Ignore rapid repeat taps'),html.indexOf('  /* ===== remember today'));
+  let clock=1000000;
+  class FakeDate extends Date {
+    constructor(...args){ super(...(args.length?args:[clock])); }
+    static now(){ return clock; }
+  }
+  const writes=[], confirmations=[];
+  const c=vm.createContext({
+    Date:FakeDate, checkedIn:{}, uid:p=>p.first+' '+p.last, ensurePerson:p=>p,
+    needsInfo:()=>false, skippedToday:()=>false, askInfo:()=>{},
+    dispName:p=>p.first+' '+p.last[0]+'.', saveLocal:()=>{}, postSignIO:(p,a)=>writes.push([p.first,a]),
+    showWelcome:()=>{}, fmtT:()=>'', renderAll:()=>{}, durr:()=>'', SIGNOUT_GUARD_MIN:10,
+    askSignOut:(p,rec)=>confirmations.push(p.first), document:{getElementById:()=>({value:''})}
+  });
+  vm.runInContext(funcs,c);
+  const p={first:'Alex',last:'West'}, q={first:'Taylor',last:'Ng'};
+  c.signIn(p); c.signIn(p); c.doSignIn(p); c.signOut(p); c.signOut(p,true);
+  assert.deepEqual(writes,[['Alex','In']]); assert.equal(confirmations.length,0);
+  c.signIn(q); assert.deepEqual(writes,[['Alex','In'],['Taylor','In']]);
+  clock+=5000;
+  c.signOut(p); assert.deepEqual(confirmations,['Alex']); assert.equal(writes.length,2);
+  c.signOut(p,true); c.signOut(p,true); c.signIn(p);
+  assert.deepEqual(writes,[['Alex','In'],['Taylor','In'],['Alex','Out']]);
+  clock+=5000;
+  c.signIn(p); assert.deepEqual(writes.at(-1),['Alex','In']);
+});

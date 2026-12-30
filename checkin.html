@@ -736,15 +736,25 @@
     var w=document.getElementById('welcome'); w.classList.add('show');
     clearTimeout(window._wt); window._wt=setTimeout(function(){ w.classList.remove('show'); },2600);
   }
+  // Ignore rapid repeat taps for the same person, including after a page refresh.
+  var ATTENDANCE_REPEAT_MS=5000;
+  function recentAttendanceTap(time){
+    if(!time) return false;
+    var elapsed=Date.now()-Number(time);
+    return elapsed>=0 && elapsed<ATTENDANCE_REPEAT_MS;
+  }
   function signIn(p){
     p=ensurePerson(p,p.how!=='new');
     if(!p){ alert('We could not confirm your full name. Search for your full name or ask a coordinator.'); return; }
-    var id=uid(p); if(checkedIn[id] && !checkedIn[id].outTime) return;   // already signed in
+    var id=uid(p), rec=checkedIn[id];
+    if(rec && (!rec.outTime || recentAttendanceTap(rec.outTime))) return;
     if(p.how!=='new' && needsInfo(p) && !skippedToday(p)){ askInfo(p); return; }
     doSignIn(p);
   }
   function doSignIn(p){
-    var id=uid(p);
+    var id=uid(p), existing=checkedIn[id];
+    // Also guard the final write: double-tapping Save/Skip on the contact dialog cannot post two In rows.
+    if(existing && (!existing.outTime || recentAttendanceTap(existing.outTime))) return;
     checkedIn[id]={ name:dispName(p), inTime:new Date(), outTime:null, p:p };
     saveLocal();
     postSignIO(p,'In');
@@ -753,6 +763,8 @@
   }
   function signOut(p, sure){
     var id=uid(p), rec=checkedIn[id]; if(!rec || rec.outTime) return;
+    // A true double tap is a no-op, not a sign-out confirmation. Keep the early-exit confirmation after this window.
+    if(recentAttendanceTap(rec.inTime)) return;
     var resolved=ensurePerson(p,true);
     if(!resolved){ alert('We could not confirm your full name. Ask a coordinator to record your sign-out.'); return; }
     // A second tap right after signing in is almost always a double tap, not a real sign-out
@@ -913,7 +925,7 @@
     setTimeout(function(){ (ne ? $('iEmail') : $('iPhone')).focus(); }, 50);
   }
   document.getElementById('iNoEmail').onchange=function(){ var i=document.getElementById('iEmail'); i.disabled=this.checked; if(this.checked){ i.value=''; showEmailErr(i, document.getElementById('iEmailErr'), ''); } };
-  document.getElementById('iSkip').onclick=function(){ var p=infoFor; document.getElementById('iOverlay').classList.remove('show'); if(!p) return; markSkipped(p); doSignIn(p); };
+  document.getElementById('iSkip').onclick=function(){ var p=infoFor; infoFor=null; document.getElementById('iOverlay').classList.remove('show'); if(!p) return; markSkipped(p); doSignIn(p); };
   document.getElementById('iSave').onclick=function(){
     var p=infoFor; if(!p) return;
     var $=function(id){ return document.getElementById(id); }, ok=true, ne=needEmail(p), np=needPhone(p);
@@ -924,6 +936,7 @@
     // Don't change p.email/p.phone: they're how this kiosk recognizes the person all day.
     // The new info rides along in "Sign-in method" and the sheet script copies it to Volunteers.
     p.upd={ email: ne ? (noE ? 'none' : e) : '', phone: np ? fmtPhone(ph) : '' };
+    infoFor=null;                       // consume this dialog once
     markSkipped(p);                      // don't ask again today on this kiosk
     $('iOverlay').classList.remove('show');
     doSignIn(p);
