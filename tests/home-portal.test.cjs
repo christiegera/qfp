@@ -155,3 +155,49 @@ test('kiosk ignores immediate repeat sign-in and sign-out taps, while permitting
   clock+=5000;
   c.signIn(p); assert.deepEqual(writes.at(-1),['Alex','In']);
 });
+
+test('completed search and signed-out cards allow the same volunteer to return', () => {
+  const html=readFileSync(join(__dirname,'../checkin.html'),'utf8');
+  const cards=html.slice(html.indexOf('  function returnVisit('),html.indexOf('  function byName('));
+  const search=html.slice(html.indexOf('  function renderSearch('), html.indexOf('  function renderAll('));
+  const here=html.slice(html.indexOf('  function renderHere('),html.indexOf('  // Name box: results'));
+  const actions=[], nodes={};
+  const el=()=>({children:[],style:{},appendChild(x){this.children.push(x);},innerHTML:'',textContent:''});
+  const p={first:'Alex',last:'West',email:'alex@example.invalid',how:'new'};
+  const rec={p,name:'Alex W.',inTime:new Date(2026,11,30,9),outTime:new Date(2026,11,30,10)};
+  const c=vm.createContext({document:{createElement:el,getElementById:id=>nodes[id]||(nodes[id]=el())},
+    checkedIn:{a:rec},uid:()=> 'a',query:()=> 'alex',nameMatches:()=>true,
+    todayScheduled:()=>[],directory:[],esc:s=>s,dispName:()=> 'Alex W.',
+    signIn:x=>actions.push(x),signOut:()=>{},fmtT:()=>'',durr:()=>'',roleTag:()=>''});
+  vm.runInContext(cards+'\n'+search+'\n'+here,c);
+  c.renderSearch();
+  assert.equal(nodes.results.children.length,1);
+  assert.match(nodes.results.children[0].innerHTML,/sign in again/);
+  nodes.results.children[0].onclick();
+  c.renderHere();
+  assert.match(nodes.hereChips.children[0].textContent,/Sign in again/);
+  nodes.hereChips.children[0].onclick();
+  assert.equal(actions.length,2);
+  for(const x of actions) assert.deepEqual([x.first,x.last,x.email,x.how],['Alex','West','alex@example.invalid','returning']);
+  assert.equal(p.how,'new'); // original record was not mutated
+});
+
+test('daily hours count both completed visits, not the gap, and retain daily rounding', () => {
+  const c=vm.createContext({Utilities:{
+    formatDate:v=>v.toISOString().slice(0,10),
+    parseDate:s=>new Date(s.replace(' ','T')+'Z')
+  }});
+  vm.runInContext(readFileSync(join(__dirname,'../master-sheet/AttendanceHours.gs'),'utf8'),c);
+  const day=new Date('2026-12-30T00:00:00Z'), row=(time,act,method='scheduled',first='Alex',last='West',email='alex@example.invalid')=>
+    [new Date('2026-12-30T'+time+'Z'),first,last,email,'',day,method,act];
+  const entries=[
+    row('14:00:00','Out'), row('09:00:00','In'), row('09:00:01','In'),
+    row('10:30:00','Out'), row('10:30:01','Out'), row('12:00:00','In'),
+    row('15:00:00','In'), // unmatched, do not credit
+    row('16:00:00','In','manual · GAH · 8:00 AM','Taylor','Ng','t@example.invalid'),
+    row('16:00:01','Out','manual · GAH · 9:00 AM','Taylor','Ng','t@example.invalid'),
+    row('09:00:00','In','scheduled','Other','Person','other@example.invalid')
+  ];
+  const summary=[['Alex','West','alex@example.invalid',day],['Taylor','Ng','t@example.invalid',day],['Other','Person','other@example.invalid',day],['','','','']];
+  assert.equal(JSON.stringify(c.QFP_VISIT_HOURS(entries,summary)),'[[4],[1],[0],[""]]');
+});

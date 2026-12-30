@@ -11,6 +11,20 @@
 
 The kiosk ignores repeat attendance taps for the same volunteer within five seconds of recording an event. A duplicate In cannot post again while the person is signed in, including through the contact dialog. A repeat Out within five seconds of In does nothing; after five seconds, the existing ten-minute early sign-out confirmation remains. Separate people are not locked out. This is a local kiosk safeguard, not cross-device server-side deduplication. Test by tapping the same volunteer repeatedly immediately after arrival, then verify the form contains one In and no Out.
 
+## Returning volunteers and multi-visit hours
+
+Signed-out cards and the signed-out list now let a volunteer sign in again using the same name and contact details. Search also finds people who were signed out earlier even if their directory entry is not loaded yet. Each visit posts its own In and Out rows. The kiosk displays the latest visit, not the complete day's history.
+
+**Live Hours tab finding:** Hours!A2 groups by name, email and date and reports min/max timestamps. Hours!G2 currently rounds the difference between those values up. This credits the gap between visits. The prior master report code sums Hours totals and counts unique dates. Do not enable same-day return on production before correcting the daily-hours calculation or verifying an equivalent fix.
+
+The review branch includes a standalone helper, `master-sheet/AttendanceHours.gs`. Add it to the **master workbook Apps Script** (not the separate home app), then test on a copy of the workbook. On that copy replace only Hours!G2 with:
+
+```gs
+=QFP_VISIT_HOURS('Volunteer Shift Sign-in'!A2:H,A2:D)
+```
+
+The helper sums completed In/Out intervals for each exact name/email/date grouping, ignores repeated same-direction events without another matching event, ignores an unclosed visit, and preserves the existing rounding-up rule once per person/day. Manual time entries use their actual stated time. It does not reconcile historical aliases or conflicting emails, and ambiguous missing events must still be reviewed using the missing-sign-ins report. Hours!A:F continue to show the first and last observed timestamps (not uninterrupted working time); G becomes actual paired hours rounded up. Verify 9–10:30 and 12–2 yields 3.5 hours before rounding, 4 in Hours, not 5; check a single visit and an unmatched event too. Clean historical bad records separately. The helper is tested with synthetic inputs but not yet installed in the live sheet.
+
 ## Release
 
 1. Review the branch and test against staging, using the staging setup in HOME-PORTAL.md. Test sign-in, sign-out, new volunteer, manual time backfill, scheduled abbreviated name, and two people sharing contact information. Verify the actual incoming form rows and downstream hours, not just the welcome screen.

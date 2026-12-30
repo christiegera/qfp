@@ -75,8 +75,8 @@
   .namebtn.in .nm{color:#8a4a12;}
   .namebtn.in .tick{color:#8a4a12;}
   /* signed-out (done for the day) */
-  .namebtn.out{background:#F3F8F3;border-color:var(--green-pale);cursor:default;opacity:.8;}
-  .namebtn.out:hover{transform:none;box-shadow:none;}
+  .namebtn.out{background:#F3F8F3;border-color:var(--green-pale);cursor:pointer;}
+  .namebtn.out:hover{border-color:var(--green);}
   .namebtn.out .nm{color:var(--green);}
 
   .divider{display:flex;align-items:center;gap:12px;color:var(--warm-gray);font-size:14px;margin:28px 0 14px;}
@@ -117,7 +117,8 @@
   .herebar{margin-top:26px;background:#fff;border:2px solid var(--border);border-radius:14px;padding:16px 20px;}
   .herebar h3{font-size:15px;font-weight:750;margin-bottom:8px;}
   .herechips{display:flex;flex-wrap:wrap;gap:8px;}
-  .herechip{background:var(--green-pale);color:#0f5e1b;border-radius:100px;padding:5px 12px;font-size:13px;font-weight:600;}
+  .herechip{background:var(--green-pale);color:#0f5e1b;border:1px solid transparent;border-radius:100px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;}
+  .herechip:hover,.herechip:focus-visible{border-color:var(--green);}
   .herebar .none{color:var(--light-gray);font-size:14px;}
 
   /* Welcome overlay */
@@ -231,7 +232,7 @@
     </div>
 
     <details class="herebar" id="doneBar">
-      <summary id="doneTitle">Done for today</summary>
+      <summary id="doneTitle">Signed out · tap a name to return</summary>
       <div class="herechips" id="hereChips"></div>
     </details>
   </div>
@@ -663,6 +664,10 @@
     var full=((p.first||'')+' '+(p.last||'')).toLowerCase();
     return full.indexOf(q)>-1 || full.split(/[^a-z]+/).some(function(w){ return w && w.indexOf(q)===0; });
   }
+  function returnVisit(p){
+    // Reuse the recorded identity, not a new-volunteer entry or a masked name.
+    signIn(Object.assign({},p,{how:'returning'}));
+  }
   function card(p, rec, how){
     var b=document.createElement('button'), nm=esc(dispName(p));
     if(!rec){
@@ -675,7 +680,8 @@
       b.onclick=function(){ signOut(rec.p||p); };
     } else {
       b.className='namebtn out';
-      b.innerHTML='<div class="nm">'+nm+'</div><div class="tick">Signed out &middot; '+durr(rec.inTime,rec.outTime)+'</div>';
+      b.innerHTML='<div class="nm">'+nm+'</div><div class="tick">Signed out &middot; tap to sign in again</div>';
+      b.onclick=function(){ returnVisit(rec.p||p); };
     }
     return b;
   }
@@ -687,7 +693,7 @@
     var waiting=all.filter(function(p){ return !checkedIn[uid(p)]; }).sort(byName);
     document.getElementById('schedCount').textContent = waiting.length ? waiting.length+' still to arrive' : '';
     if(!all.length){ g.innerHTML='<p class="emptynote">No one is on the schedule today. Type your name below, or tap New volunteer.</p>'; return; }
-    if(!waiting.length){ g.innerHTML='<p class="emptynote">Everyone on today\'s schedule is signed in. Not on the schedule? Type your name below.</p>'; return; }
+    if(!waiting.length){ g.innerHTML='<p class="emptynote">Everyone on today\'s schedule has checked in at least once. Returning? Type your name below.</p>'; return; }
     waiting.forEach(function(p){ g.appendChild(card(p, null, 'sched')); });
   }
 
@@ -702,11 +708,12 @@
     inNow.forEach(function(e){ g.appendChild(card(e.p, e, 'here')); });
     var bar=document.getElementById('doneBar'), c=document.getElementById('hereChips');
     bar.style.display = done.length ? '' : 'none';
-    document.getElementById('doneTitle').textContent='Done for today ('+done.length+')';
+    document.getElementById('doneTitle').textContent='Signed out ('+done.length+') · tap a name to return';
     c.innerHTML='';
     done.forEach(function(e){
-      var s=document.createElement('span'); s.className='herechip';
-      s.textContent=e.name+' · '+fmtT(e.inTime)+'–'+fmtT(e.outTime);
+      var s=document.createElement('button'); s.type='button'; s.className='herechip';
+      s.textContent=e.name+' · Sign in again';
+      s.onclick=function(){ returnVisit(e.p); };
       c.appendChild(s);
     });
   }
@@ -718,7 +725,7 @@
     if(!q) return;
     var list=[], seen={};
     function add(p, rec, how){ var k=uid(p); if(seen[k]) return; seen[k]=1; list.push([p, rec, how]); }
-    Object.keys(checkedIn).forEach(function(k){ var e=checkedIn[k]; if(!e.outTime && nameMatches(e.p||{first:e.name,last:''}, q)) add(e.p, e, 'here'); });
+    Object.keys(checkedIn).forEach(function(k){ var e=checkedIn[k]; if(e.p && nameMatches(e.p,q)) add(e.p, e, e.outTime?'return':'here'); });
     todayScheduled().forEach(function(p){ if(nameMatches(p,q)) add(p, checkedIn[uid(p)], 'sched'); });
     directory.forEach(function(p){ if(nameMatches(p,q)) add(p, checkedIn[uid(p)], 'dir'); });
     list=list.slice(0,12);
@@ -772,7 +779,7 @@
     rec.outTime=new Date();
     saveLocal();
     postSignIO(resolved,'Out');
-    showWelcome('Thanks, '+p.first+'!', 'Signed out at '+fmtT(rec.outTime)+' · '+durr(rec.inTime,rec.outTime)+' today');
+    showWelcome('Thanks, '+p.first+'!', 'Signed out at '+fmtT(rec.outTime)+' · '+durr(rec.inTime,rec.outTime)+' this visit');
     document.getElementById('search').value=''; renderAll();
   }
 
