@@ -745,10 +745,11 @@
   }
   // Ignore rapid repeat taps for the same person, including after a page refresh.
   var ATTENDANCE_REPEAT_MS=5000;
-  function recentAttendanceTap(time){
+  var MIN_SIGNOUT_MS=60000;
+  function recentAttendanceTap(time, windowMs){
     if(!time) return false;
     var elapsed=Date.now()-Number(time);
-    return elapsed>=0 && elapsed<ATTENDANCE_REPEAT_MS;
+    return elapsed>=0 && elapsed<(windowMs===undefined?ATTENDANCE_REPEAT_MS:windowMs);
   }
   function signIn(p){
     p=ensurePerson(p,p.how!=='new');
@@ -770,11 +771,14 @@
   }
   function signOut(p, sure){
     var id=uid(p), rec=checkedIn[id]; if(!rec || rec.outTime) return;
-    // A true double tap is a no-op, not a sign-out confirmation. Keep the early-exit confirmation after this window.
-    if(recentAttendanceTap(rec.inTime)) return;
+    // Never sign out on this kiosk in the first minute, including confirmed attempts.
+    if(recentAttendanceTap(rec.inTime,MIN_SIGNOUT_MS)){
+      showWelcome('Already signed in, '+p.first+'!', 'Signed in at '+fmtT(rec.inTime)+'. No sign-out was recorded.');
+      return;
+    }
     var resolved=ensurePerson(p,true);
     if(!resolved){ alert('We could not confirm your full name. Ask a coordinator to record your sign-out.'); return; }
-    // A second tap right after signing in is almost always a double tap, not a real sign-out
+    // After the lockout, confirm any intentional early sign-out.
     if(!sure && (new Date()-rec.inTime) < SIGNOUT_GUARD_MIN*60000){ askSignOut(p, rec); return; }
     rec.outTime=new Date();
     saveLocal();

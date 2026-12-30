@@ -127,7 +127,7 @@ test('kiosk posts full canonical identity, including typed contact repair, never
   assert.match(sent[2].how,/updated info/);
 });
 
-test('kiosk ignores immediate repeat sign-in and sign-out taps, while permitting intentional early exit', () => {
+test('kiosk blocks rapid sign-out attempts for a full minute, while permitting intentional early exit', () => {
   const html=readFileSync(join(__dirname,'../checkin.html'),'utf8');
   const funcs=html.slice(html.indexOf('  // Ignore rapid repeat taps'),html.indexOf('  /* ===== remember today'));
   let clock=1000000;
@@ -135,12 +135,12 @@ test('kiosk ignores immediate repeat sign-in and sign-out taps, while permitting
     constructor(...args){ super(...(args.length?args:[clock])); }
     static now(){ return clock; }
   }
-  const writes=[], confirmations=[];
+  const writes=[], confirmations=[], messages=[];
   const c=vm.createContext({
     Date:FakeDate, checkedIn:{}, uid:p=>p.first+' '+p.last, ensurePerson:p=>p,
     needsInfo:()=>false, skippedToday:()=>false, askInfo:()=>{},
     dispName:p=>p.first+' '+p.last[0]+'.', saveLocal:()=>{}, postSignIO:(p,a)=>writes.push([p.first,a]),
-    showWelcome:()=>{}, fmtT:()=>'', renderAll:()=>{}, durr:()=>'', SIGNOUT_GUARD_MIN:10,
+    showWelcome:(title,msg)=>messages.push([title,msg]), fmtT:()=>'', renderAll:()=>{}, durr:()=>'', SIGNOUT_GUARD_MIN:10,
     askSignOut:(p,rec)=>confirmations.push(p.first), document:{getElementById:()=>({value:''})}
   });
   vm.runInContext(funcs,c);
@@ -148,7 +148,15 @@ test('kiosk ignores immediate repeat sign-in and sign-out taps, while permitting
   c.signIn(p); c.signIn(p); c.doSignIn(p); c.signOut(p); c.signOut(p,true);
   assert.deepEqual(writes,[['Alex','In']]); assert.equal(confirmations.length,0);
   c.signIn(q); assert.deepEqual(writes,[['Alex','In'],['Taylor','In']]);
-  clock+=5000;
+  const signedInAt=clock;
+  for(const seconds of [8,9,11,59]){
+    clock=signedInAt+seconds*1000;
+    c.signOut(p); c.signOut(p,true);
+    assert.equal(writes.length,2); assert.equal(confirmations.length,0);
+    assert.equal(c.checkedIn['Alex West'].outTime,null);
+    assert.match(messages.at(-1)[0],/Already signed in/);
+  }
+  clock=signedInAt+60000;
   c.signOut(p); assert.deepEqual(confirmations,['Alex']); assert.equal(writes.length,2);
   c.signOut(p,true); c.signOut(p,true); c.signIn(p);
   assert.deepEqual(writes,[['Alex','In'],['Taylor','In'],['Alex','Out']]);

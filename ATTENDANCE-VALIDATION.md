@@ -9,7 +9,7 @@
 
 ## Rapid repeat taps
 
-The kiosk ignores repeat attendance taps for the same volunteer within five seconds of recording an event. A duplicate In cannot post again while the person is signed in, including through the contact dialog. A repeat Out within five seconds of In does nothing; after five seconds, the existing ten-minute early sign-out confirmation remains. Separate people are not locked out. This is a local kiosk safeguard, not cross-device server-side deduplication. Test by tapping the same volunteer repeatedly immediately after arrival, then verify the form contains one In and no Out.
+The kiosk blocks sign-out for the same volunteer for a full 60 seconds after sign-in, including confirmed attempts; it displays an already-signed-in message instead. From 60 seconds until ten minutes, the existing early sign-out confirmation remains. A duplicate In cannot post again while the person is signed in, including through the contact dialog. The five-second repeat-tap protection after a successful Out still allows an intentional return later the same day. Separate people are not locked out. This is a local kiosk safeguard, not cross-device server-side deduplication. Test repeat taps at 8, 9, 11 and 59 seconds and verify the form contains one In and no Out; at 60 seconds, check that the early sign-out confirmation appears. A genuine visit shorter than one minute needs a coordinator correction.
 
 ## Returning volunteers and multi-visit hours
 
