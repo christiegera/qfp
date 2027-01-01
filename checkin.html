@@ -75,8 +75,8 @@
   .namebtn.in .nm{color:#8a4a12;}
   .namebtn.in .tick{color:#8a4a12;}
   /* signed-out (done for the day) */
-  .namebtn.out{background:#F3F8F3;border-color:var(--green-pale);cursor:default;opacity:.8;}
-  .namebtn.out:hover{transform:none;box-shadow:none;}
+  .namebtn.out{background:#F3F8F3;border-color:var(--green-pale);cursor:pointer;}
+  .namebtn.out:hover{border-color:var(--green);}
   .namebtn.out .nm{color:var(--green);}
 
   .divider{display:flex;align-items:center;gap:12px;color:var(--warm-gray);font-size:14px;margin:28px 0 14px;}
@@ -117,7 +117,8 @@
   .herebar{margin-top:26px;background:#fff;border:2px solid var(--border);border-radius:14px;padding:16px 20px;}
   .herebar h3{font-size:15px;font-weight:750;margin-bottom:8px;}
   .herechips{display:flex;flex-wrap:wrap;gap:8px;}
-  .herechip{background:var(--green-pale);color:#0f5e1b;border-radius:100px;padding:5px 12px;font-size:13px;font-weight:600;}
+  .herechip{background:var(--green-pale);color:#0f5e1b;border:1px solid transparent;border-radius:100px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer;font-family:inherit;}
+  .herechip:hover,.herechip:focus-visible{border-color:var(--green);}
   .herebar .none{color:var(--light-gray);font-size:14px;}
 
   /* Welcome overlay */
@@ -231,7 +232,7 @@
     </div>
 
     <details class="herebar" id="doneBar">
-      <summary id="doneTitle">Done for today</summary>
+      <summary id="doneTitle">Signed out · tap a name to return</summary>
       <div class="herechips" id="hereChips"></div>
     </details>
   </div>
@@ -254,7 +255,7 @@
     <h3>New volunteer sign-in</h3>
     <p class="sub">Welcome! Add your details once and you'll be signed in.</p>
     <div class="field"><label for="nFirst">First name</label><input id="nFirst" autocomplete="given-name"></div>
-    <div class="field"><label for="nLast">Last name</label><input id="nLast" autocomplete="family-name"></div>
+    <div class="field"><label for="nLast">Full last name</label><input id="nLast" autocomplete="family-name"></div>
     <div class="field"><label for="nEmail">Email</label><input id="nEmail" type="email" autocomplete="email" inputmode="email"><div class="ferr" id="nEmailErr"></div></div>
     <label class="noemail"><input type="checkbox" id="nNoEmail"> I don't have an email</label>
     <div class="field"><label for="nPhone">Cell phone</label><input id="nPhone" type="tel" autocomplete="tel" inputmode="tel"><div class="ferr" id="nPhoneErr"></div></div>
@@ -306,7 +307,7 @@
     </div>
     <div class="two" id="mNameRow">
       <div class="field"><label for="mFirst">First name</label><input id="mFirst" autocomplete="given-name"></div>
-      <div class="field"><label for="mLast">Last name</label><input id="mLast" autocomplete="family-name"></div>
+      <div class="field"><label for="mLast">Full last name</label><input id="mLast" autocomplete="family-name"></div>
     </div>
 
     <div class="field">
@@ -434,6 +435,7 @@
         out.push(fillPerson({ id:'sup'+s, scheduled:true, role:'Supervisor', rc:'sup', how:'scheduled' }, sn, sr[4], sr[3]));
         break; }
     }
+    out=out.map(function(p){ return resolvePerson(p,true); });
     // Same person listed twice (e.g. a leftover shift sign-up + Freezer): keep one button, using the later role
     var seen={};
     for(var j=out.length-1;j>=0;j--){ var u=uid(out[j]); if(seen[u]) out.splice(j,1); else seen[u]=1; }
@@ -466,22 +468,14 @@
   // Fill in first/last/email/phone from the Volunteers directory so the sign-in form gets a
   // complete row; otherwise split "Mary Hill" into first + last.
   function fillPerson(o, name, email, phone){
-    name=(name||'').trim(); email=(email||'').trim(); phone=(phone||'').trim();
-    var hit=null, low=name.toLowerCase(), lowFirst=low.split(/\s+/)[0];
-    // 1) Exact full name always wins (couples like Dean & Kate share one email)
-    for(var j=0;j<directory.length&&!hit;j++){ var e=directory[j];
-      if((e.first+' '+e.last).trim().toLowerCase()===low) hit=e; }
-    // 2) Same email: if several people share it, pick the one whose first name matches
-    if(!hit && email){
-      var same=directory.filter(function(d){ return d.email && d.email.toLowerCase()===email.toLowerCase(); });
-      hit = same.filter(function(d){ return String(d.first||'').toLowerCase().split(/\s+/)[0]===lowFirst; })[0]
-            || (same.length===1 ? same[0] : null);
-    }
-    if(hit){ o.first=hit.first; o.last=hit.last; o.email=email||hit.email; o.phone=phone||hit.phone; }
-    else if(/&|\/|\band\b|\+/i.test(name)){ o.first=name; o.last=''; o.email=email; o.phone=phone; }   // "Ed & Suzi": keep together
-    else { var parts=name.split(/\s+/); o.first=parts.length>1?parts.slice(0,-1).join(' '):name; o.last=parts.length>1?parts[parts.length-1]:''; o.email=email; o.phone=phone; }
-    o.full=name;
-    return o;
+    name=String(name||'').trim(); var parts=name.split(/\s+/);
+    var exact=masterDirectory.filter(function(d){ return nameKey(d.first+' '+d.last)===nameKey(name); });
+    if(exact.length){
+      o.first=exact[0].first; o.last=exact[0].last;
+    } else if(/[&\/+]|\band\b/i.test(name)){ o.first=name; o.last=''; }
+    else { o.first=parts.length>1?parts.slice(0,-1).join(' '):name; o.last=parts.length>1?parts[parts.length-1]:''; }
+    o.email=String(email||'').trim(); o.phone=String(phone||'').trim(); o.full=name;
+    return resolvePerson(o,true);
   }
 
   // Weekly helper tabs: anyone whose Shift Day is today (or whose Shift Date is today).
@@ -516,19 +510,17 @@
     return list;
   }
   function gahPerson(short, roster, base){
-    var clean=short.replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim(), first=clean.split(' ')[0].toLowerCase(), hit=null;
-    roster.forEach(function(r){ if(!hit && r.name.toLowerCase()===clean.toLowerCase()) hit=r; });
-    roster.forEach(function(r){ if(!hit && r.name.toLowerCase().indexOf(first)===0) hit=r; });
-    roster.forEach(function(r){ if(!hit && (' '+r.name.toLowerCase().replace(/[^a-z ]/g,' ')+' ').indexOf(' '+first+' ')>-1) hit=r; });
-    // A shared email (a couple) can match two volunteers: pick the one with this first name.
-    if(hit && hit.email){
-      var byEmail=directory.filter(function(d){ return d.email && d.email.toLowerCase()===hit.email.toLowerCase(); });
-      var pick=byEmail.filter(function(d){ return d.first.toLowerCase().split(' ')[0]===first; })[0] || (byEmail.length===1?byEmail[0]:null);
-      if(pick){ base.first=pick.first; base.last=pick.last; base.email=pick.email; base.phone=pick.phone||hit.phone; base.full=clean; return base; }
-    }
-    var full = hit ? (/&| and /i.test(hit.name) ? clean+' '+hit.name.split(/\s+/).pop() : hit.name) : clean;
-    return fillPerson(base, full, hit?hit.email:'', hit?hit.phone:'');
+    var clean=short.replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim();
+    var direct=fillPerson(Object.assign({},base),clean,'','');
+    if(!direct.unresolved && masterDirectory.some(function(d){ return nameKey(d.first+' '+d.last)===nameKey(direct.first+' '+direct.last); })) return direct;
+    var first=nameKey(clean.split(' ')[0]);
+    var hits=roster.filter(function(r){return nameKey(r.name)===nameKey(clean);});
+    if(!hits.length) hits=roster.filter(function(r){return nameKey(r.name).split(/[\s&\/]+/).includes(first);});
+    if(hits.length!==1) return direct;
+    var hit=hits[0], full=/&| and /i.test(hit.name)?clean+' '+hit.name.split(/\s+/).pop():hit.name;
+    return fillPerson(base, full, hit.email, hit.phone);
   }
+
   function gahToday(){
     var out=[], seen={}, wd=now0.getDay();
     var col = (wd>=1&&wd<=5)?wd:0;          // Mon=1 … Fri=5 line up with the day columns
@@ -566,12 +558,55 @@
     }                                        // keep going: a slot can have more than one line (Kate + Dean)
     return out;
   }
+
+  // Only complete individual names; a display label is never a stored surname.
+  function fullSurname(value){ return /^\p{L}[\p{L}\p{M} .’'-]*\p{L}\p{M}*$/u.test(String(value||'').trim().normalize('NFC')); }
+  var surnameError='Please enter your full last name, not just your last initial.';
+  var masterDirectory=[];
+  function nameKey(s){ return String(s||'').trim().normalize('NFC').toLowerCase().replace(/\s+/g,' '); }
+  function mailKey(s){ var v=nameKey(s); return /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/.test(v)?v:''; }
+  function phoneKey(s){ var v=String(s||'').replace(/\D/g,'').replace(/^1(?=\d{10}$)/,''); return v.length===10?v:''; }
+  function completePerson(p){ return !!nameKey(p.first) && fullSurname(p.last) && !/[&\/+]|\band\b/i.test(p.first); }
+  function uniquePeople(list){
+    var seen={};
+    return list.filter(function(p){ var key=JSON.stringify([nameKey(p.first),nameKey(p.last),nameKey(p.email),phoneKey(p.phone)]);
+      if(seen[key]) return false; seen[key]=true; return true; });
+  }
+  function resolvePerson(p, allowShort){
+    var f=nameKey(p.first), l=nameKey(p.last), full=nameKey(p.first+' '+p.last);
+    var em=mailKey(p.email), ph=phoneKey(p.phone);
+    var candidates=masterDirectory.filter(function(d){ return nameKey(d.first+' '+d.last)===full; });
+    if(!candidates.length && allowShort && !fullSurname(p.last) && f && !/[&\/+]/.test(f)){
+      var initial=l.replace(/\.$/,'');
+      if(initial && !/^\p{L}$/u.test(initial)) return Object.assign({},p,{unresolved:true});
+      candidates=masterDirectory.filter(function(d){
+        return nameKey(d.first)===f && (!initial || nameKey(d.last).startsWith(initial));
+      });
+      // For an abbreviation, do not disregard conflicting supplied contact information.
+      if(em||ph) candidates=candidates.filter(function(d){ return (em && mailKey(d.email)===em) || (ph && (phoneKey(d.phone)===ph || phoneKey(d.homePhone)===ph)); });
+    }
+    if(candidates.length>1 && (em||ph)){
+      var matches=candidates.filter(function(d){ return (em && mailKey(d.email)===em) || (ph && (phoneKey(d.phone)===ph || phoneKey(d.homePhone)===ph)); });
+      if(matches.length) candidates=matches;
+    }
+    if(candidates.length===1){
+      var d=candidates[0];
+      return Object.assign({},p,{first:d.first,last:d.last,email:d.email||p.email||'',phone:d.phone||p.phone||'',unresolved:false});
+    }
+    return Object.assign({},p,{unresolved:candidates.length>1 || !completePerson(p)});
+  }
+  function ensurePerson(p, allowShort){
+    var result=resolvePerson(p,allowShort);
+    if(result.unresolved) return null;
+    return result;
+  }
+
   function buildDirectory(){
     var seen={};
-    directory=[];
+    directory=[]; masterDirectory=[];
     function add(first,last,email,phone,id){
       first=(first||'').trim(); last=(last||'').trim(); if(!first&&!last) return;
-      var key=(first+'|'+last+'|'+(email||'')).toLowerCase(); if(seen[key]) return; seen[key]=true;
+      var key=(first+'|'+last+'|'+(email||'')+'|'+phoneKey(phone)).toLowerCase(); if(seen[key]) return; seen[key]=true;
       directory.push({ id:id, first:first, last:last, email:(email||'').trim(), phone:(phone||'').trim(), scheduled:false });
     }
     // Master Volunteers tab = your FULL contact sheet, pasted in as-is.
@@ -579,10 +614,17 @@
     // We pull only First, Last, Email, Phone (cell phone, falling back to home phone).
     for(var v=1;v<volunteersData.length;v++){
       var m=volunteersData[v];
-      add(m[0], m[1], m[4], ((m[3]||'').trim()||(m[2]||'')), 'v'+v);
+      var d={id:'v'+v, first:(m[0]||'').trim(), last:(m[1]||'').trim(), email:(m[4]||'').trim(), phone:((m[3]||'').trim()||(m[2]||'')).trim(), homePhone:(m[2]||'').trim(), scheduled:false};
+      if(completePerson(d) && !/^(e-?mail|email address)$/i.test(d.email)) masterDirectory.push(d);
     }
-    // Then anyone who's ever signed up online, if not already listed
-    for(var i=1;i<signupsData.length;i++){ var r=signupsData[i]; add(r[1],r[2],r[3],r[4],'s'+i); }
+    masterDirectory=uniquePeople(masterDirectory.filter(function(d){ return !(nameKey(d.first)==='first name' && nameKey(d.last)==='last name'); }));
+    masterDirectory.forEach(function(d){ add(d.first,d.last,d.email,d.phone,d.id); });
+    // Only complete, unambiguous signup identities; master contact details take precedence.
+    for(var i=1;i<signupsData.length;i++){
+      var r=signupsData[i]; if(nameKey(r[7])==='cancelled') continue;
+      var d=ensurePerson({first:r[1]||'',last:r[2]||'',email:r[3]||'',phone:r[4]||''},true);
+      if(d) add(d.first,d.last,d.email,d.phone,'s'+i);
+    }
   }
 
   // One key per person: email + first name, so two people who share an email
@@ -622,8 +664,12 @@
     var full=((p.first||'')+' '+(p.last||'')).toLowerCase();
     return full.indexOf(q)>-1 || full.split(/[^a-z]+/).some(function(w){ return w && w.indexOf(q)===0; });
   }
+  function returnVisit(p){
+    // Reuse the recorded identity, not a new-volunteer entry or a masked name.
+    signIn(Object.assign({},p,{how:'returning'}));
+  }
   function card(p, rec, how){
-    var b=document.createElement('button'), nm=esc(how==='dir' ? (p.first+' '+p.last) : dispName(p));
+    var b=document.createElement('button'), nm=esc(dispName(p));
     if(!rec){
       b.className='namebtn';
       b.innerHTML='<div class="nm">'+nm+'</div><div class="sub">'+(how==='dir' ? 'Tap to sign in' : roleTag(p))+'</div>';
@@ -634,7 +680,8 @@
       b.onclick=function(){ signOut(rec.p||p); };
     } else {
       b.className='namebtn out';
-      b.innerHTML='<div class="nm">'+nm+'</div><div class="tick">Signed out &middot; '+durr(rec.inTime,rec.outTime)+'</div>';
+      b.innerHTML='<div class="nm">'+nm+'</div><div class="tick">Signed out &middot; tap to sign in again</div>';
+      b.onclick=function(){ returnVisit(rec.p||p); };
     }
     return b;
   }
@@ -646,7 +693,7 @@
     var waiting=all.filter(function(p){ return !checkedIn[uid(p)]; }).sort(byName);
     document.getElementById('schedCount').textContent = waiting.length ? waiting.length+' still to arrive' : '';
     if(!all.length){ g.innerHTML='<p class="emptynote">No one is on the schedule today. Type your name below, or tap New volunteer.</p>'; return; }
-    if(!waiting.length){ g.innerHTML='<p class="emptynote">Everyone on today\'s schedule is signed in. Not on the schedule? Type your name below.</p>'; return; }
+    if(!waiting.length){ g.innerHTML='<p class="emptynote">Everyone on today\'s schedule has checked in at least once. Returning? Type your name below.</p>'; return; }
     waiting.forEach(function(p){ g.appendChild(card(p, null, 'sched')); });
   }
 
@@ -661,11 +708,12 @@
     inNow.forEach(function(e){ g.appendChild(card(e.p, e, 'here')); });
     var bar=document.getElementById('doneBar'), c=document.getElementById('hereChips');
     bar.style.display = done.length ? '' : 'none';
-    document.getElementById('doneTitle').textContent='Done for today ('+done.length+')';
+    document.getElementById('doneTitle').textContent='Signed out ('+done.length+') · tap a name to return';
     c.innerHTML='';
     done.forEach(function(e){
-      var s=document.createElement('span'); s.className='herechip';
-      s.textContent=e.name+' · '+fmtT(e.inTime)+'–'+fmtT(e.outTime);
+      var s=document.createElement('button'); s.type='button'; s.className='herechip';
+      s.textContent=e.name+' · Sign in again';
+      s.onclick=function(){ returnVisit(e.p); };
       c.appendChild(s);
     });
   }
@@ -677,7 +725,7 @@
     if(!q) return;
     var list=[], seen={};
     function add(p, rec, how){ var k=uid(p); if(seen[k]) return; seen[k]=1; list.push([p, rec, how]); }
-    Object.keys(checkedIn).forEach(function(k){ var e=checkedIn[k]; if(!e.outTime && nameMatches(e.p||{first:e.name,last:''}, q)) add(e.p, e, 'here'); });
+    Object.keys(checkedIn).forEach(function(k){ var e=checkedIn[k]; if(e.p && nameMatches(e.p,q)) add(e.p, e, e.outTime?'return':'here'); });
     todayScheduled().forEach(function(p){ if(nameMatches(p,q)) add(p, checkedIn[uid(p)], 'sched'); });
     directory.forEach(function(p){ if(nameMatches(p,q)) add(p, checkedIn[uid(p)], 'dir'); });
     list=list.slice(0,12);
@@ -695,13 +743,26 @@
     var w=document.getElementById('welcome'); w.classList.add('show');
     clearTimeout(window._wt); window._wt=setTimeout(function(){ w.classList.remove('show'); },2600);
   }
+  // Ignore rapid repeat taps for the same person, including after a page refresh.
+  var ATTENDANCE_REPEAT_MS=5000;
+  var MIN_SIGNOUT_MS=60000;
+  function recentAttendanceTap(time, windowMs){
+    if(!time) return false;
+    var elapsed=Date.now()-Number(time);
+    return elapsed>=0 && elapsed<(windowMs===undefined?ATTENDANCE_REPEAT_MS:windowMs);
+  }
   function signIn(p){
-    var id=uid(p); if(checkedIn[id] && !checkedIn[id].outTime) return;   // already signed in
+    p=ensurePerson(p,p.how!=='new');
+    if(!p){ alert('We could not confirm your full name. Search for your full name or ask a coordinator.'); return; }
+    var id=uid(p), rec=checkedIn[id];
+    if(rec && (!rec.outTime || recentAttendanceTap(rec.outTime))) return;
     if(p.how!=='new' && needsInfo(p) && !skippedToday(p)){ askInfo(p); return; }
     doSignIn(p);
   }
   function doSignIn(p){
-    var id=uid(p);
+    var id=uid(p), existing=checkedIn[id];
+    // Also guard the final write: double-tapping Save/Skip on the contact dialog cannot post two In rows.
+    if(existing && (!existing.outTime || recentAttendanceTap(existing.outTime))) return;
     checkedIn[id]={ name:dispName(p), inTime:new Date(), outTime:null, p:p };
     saveLocal();
     postSignIO(p,'In');
@@ -710,12 +771,19 @@
   }
   function signOut(p, sure){
     var id=uid(p), rec=checkedIn[id]; if(!rec || rec.outTime) return;
-    // A second tap right after signing in is almost always a double tap, not a real sign-out
+    // Never sign out on this kiosk in the first minute, including confirmed attempts.
+    if(recentAttendanceTap(rec.inTime,MIN_SIGNOUT_MS)){
+      showWelcome('Already signed in, '+p.first+'!', 'Signed in at '+fmtT(rec.inTime)+'. No sign-out was recorded.');
+      return;
+    }
+    var resolved=ensurePerson(p,true);
+    if(!resolved){ alert('We could not confirm your full name. Ask a coordinator to record your sign-out.'); return; }
+    // After the lockout, confirm any intentional early sign-out.
     if(!sure && (new Date()-rec.inTime) < SIGNOUT_GUARD_MIN*60000){ askSignOut(p, rec); return; }
     rec.outTime=new Date();
     saveLocal();
-    postSignIO(p,'Out');
-    showWelcome('Thanks, '+p.first+'!', 'Signed out at '+fmtT(rec.outTime)+' · '+durr(rec.inTime,rec.outTime)+' today');
+    postSignIO(resolved,'Out');
+    showWelcome('Thanks, '+p.first+'!', 'Signed out at '+fmtT(rec.outTime)+' · '+durr(rec.inTime,rec.outTime)+' this visit');
     document.getElementById('search').value=''; renderAll();
   }
 
@@ -732,7 +800,9 @@
     try{
       var o=JSON.parse(localStorage.getItem(LS_KEY)||'{}');
       Object.keys(o).forEach(function(k){ var r=o[k];
-        checkedIn[k]={ name:r.name, inTime:new Date(r.inTime), outTime:r.outTime?new Date(r.outTime):null, p:r.p }; });
+        if(!r.p) return;
+        var p=resolvePerson(r.p,true);
+        checkedIn[uid(p)]={ name:dispName(p), inTime:new Date(r.inTime), outTime:r.outTime?new Date(r.outTime):null, p:p }; });
     }catch(e){}
   }
   // Rebuild today's In/Out state from the Check-Ins tab. Columns are found by header
@@ -759,6 +829,7 @@
       if(mm){ var hh=(+mm[1])%12+(mm[3].toUpperCase()==='PM'?12:0); ts=toLocalDate(r[cD]||keyOf(ts)); ts.setHours(hh,+mm[2],0,0); }
       var p={ first:(r[cF]||'').trim(), last:cL>-1?(r[cL]||'').trim():'', email:cE>-1?(r[cE]||'').trim():'', phone:cP>-1?(r[cP]||'').trim():'' };
       if(!p.first) continue;
+      p=resolvePerson(p,true);
       evs.push({ ts:ts, p:p, act:(r[cA]||'').trim().toLowerCase() });
     }
     evs.sort(function(a,b){ return a.ts-b.ts; });
@@ -782,10 +853,12 @@
   // m (optional) = manual entry: { date:Date, time:'7:45 AM' } — the shift date and the real time,
   // since the form's own Timestamp will be when they filled it in.
   function postSignIO(p,action,m){
+    if(!completePerson(p) || p.unresolved) return; // never send an incomplete or ambiguous identity
     if(CHECKIN_FORM_ACTION.indexOf('PASTE')>-1) return; // not configured yet
     var fd=new FormData();
     fd.append(CK.first,p.first); fd.append(CK.last,p.last||'');
-    fd.append(CK.email,isNone(p.email)?'':(p.email||'')); fd.append(CK.phone,p.phone||'');
+    var submittedEmail=(p.upd&&p.upd.email)||p.email||'', submittedPhone=(p.upd&&p.upd.phone)||p.phone||'';
+    fd.append(CK.email,isNone(submittedEmail)?'':submittedEmail); fd.append(CK.phone,submittedPhone);
     var d=m?m.date:now0;
     fd.append(CK.date+'_year',d.getFullYear()); fd.append(CK.date+'_month',d.getMonth()+1); fd.append(CK.date+'_day',d.getDate());
     fd.append(CK.date,keyOf(d));
@@ -863,7 +936,7 @@
     setTimeout(function(){ (ne ? $('iEmail') : $('iPhone')).focus(); }, 50);
   }
   document.getElementById('iNoEmail').onchange=function(){ var i=document.getElementById('iEmail'); i.disabled=this.checked; if(this.checked){ i.value=''; showEmailErr(i, document.getElementById('iEmailErr'), ''); } };
-  document.getElementById('iSkip').onclick=function(){ var p=infoFor; document.getElementById('iOverlay').classList.remove('show'); if(!p) return; markSkipped(p); doSignIn(p); };
+  document.getElementById('iSkip').onclick=function(){ var p=infoFor; infoFor=null; document.getElementById('iOverlay').classList.remove('show'); if(!p) return; markSkipped(p); doSignIn(p); };
   document.getElementById('iSave').onclick=function(){
     var p=infoFor; if(!p) return;
     var $=function(id){ return document.getElementById(id); }, ok=true, ne=needEmail(p), np=needPhone(p);
@@ -874,6 +947,7 @@
     // Don't change p.email/p.phone: they're how this kiosk recognizes the person all day.
     // The new info rides along in "Sign-in method" and the sheet script copies it to Volunteers.
     p.upd={ email: ne ? (noE ? 'none' : e) : '', phone: np ? fmtPhone(ph) : '' };
+    infoFor=null;                       // consume this dialog once
     markSkipped(p);                      // don't ask again today on this kiosk
     $('iOverlay').classList.remove('show');
     doSignIn(p);
@@ -890,7 +964,8 @@
   document.getElementById('newSubmit').onclick=function(){
     var $=function(id){ return document.getElementById(id); };
     var f=$('nFirst').value.trim(), l=$('nLast').value.trim(), e=$('nEmail').value.trim(), ph=$('nPhone').value.trim(), noE=$('nNoEmail').checked, ok=true;
-    if(!f||!l){ alert('Please enter a first and last name.'); return; }
+    if(!f){ alert('Please enter your first name.'); return; }
+    if(!fullSurname(l)){ alert(surnameError); $('nLast').focus(); return; }
     if(!noE){ var pr=emailProblem(e); showEmailErr($('nEmail'), $('nEmailErr'), pr); if(pr) ok=false; }
     var bad=!phoneOk(ph); showPhoneErr($('nPhone'), $('nPhoneErr'), bad); if(bad) ok=false;
     if(!ok) return;
@@ -920,10 +995,10 @@
     var q=this.value.trim().toLowerCase(), r=$('mRes'); r.innerHTML='';
     if(q.length<2) return;
     directory.filter(function(p){ return (p.first+' '+p.last).toLowerCase().indexOf(q)>-1; }).slice(0,8).forEach(function(p){
-      var b=document.createElement('button'); b.textContent=p.first+' '+p.last;
+      var b=document.createElement('button'); b.textContent=dispName(p);
       b.onclick=function(){
         mPick=p; r.innerHTML=''; $('mSearch').value='';
-        $('mPicked').textContent='✓ '+p.first+' '+p.last; $('mPicked').classList.remove('hidden');
+        $('mPicked').textContent='✓ '+dispName(p); $('mPicked').classList.remove('hidden');
         $('mNameRow').classList.add('hidden');
       };
       r.appendChild(b);
@@ -938,9 +1013,12 @@
     if(mPick) p={ first:mPick.first, last:mPick.last, email:mPick.email, phone:mPick.phone };
     else {
       var f=$('mFirst').value.trim(), l=$('mLast').value.trim();
-      if(!f||!l){ err.textContent='Please pick your name or type your first and last name.'; return; }
+      if(!f){ err.textContent='Please pick your name or type your first name.'; return; }
+      if(!fullSurname(l)){ err.textContent=surnameError; $('mLast').focus(); return; }
       p={ first:f, last:l, email:'', phone:'' };
     }
+    p=ensurePerson(p,false);
+    if(!p){ err.textContent='We could not confirm your full name. Search for your full name or ask a coordinator.'; return; }
     p.role=mRole;
     var dv=$('mDate').value, tin=$('mIn').value, tout=$('mOut').value;
     if(!dv){ err.textContent='Please choose the date.'; return; }
@@ -970,8 +1048,8 @@
 
   /* ===== load ===== */
   function init(){
-    if(!PREVIEW) loadLocal();
-    renderHeader(); buildDirectory(); renderAll(); tickClock(); setInterval(tickClock,1000);
+    buildDirectory(); if(!PREVIEW) loadLocal();
+    renderHeader(); renderAll(); tickClock(); setInterval(tickClock,1000);
     syncCheckins(); setInterval(syncCheckins,60000);
     // Kiosk stays on all day: start fresh when the date rolls over.
     setInterval(function(){ if(keyOf(new Date())!==keyOf(now0)) location.reload(); },60000);

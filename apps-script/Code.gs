@@ -97,12 +97,14 @@ function qfpAttendanceForm_(fields) {
     ['entry.164624243', 'entry.998393206', 'entry.1969595392', 'entry.1477145411', 'entry.699347849', 'entry.1207670877', 'entry.1229588030']);
 }
 
+function qfpFullSurname_(value){ return /^\p{L}[\p{L}\p{M} .’'-]*\p{L}\p{M}*$/u.test(String(value||'').trim().normalize('NFC')); }
 function qfpPersonalAttendance_(request) {
   const normalize = value => typeof value === 'string' ? value.trim().toLowerCase() : '';
   const phone = value => String(value || '').replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '');
   const first = normalize(request.first);
   const last = normalize(request.last);
   const contact = normalize(request.contact);
+  if (!qfpFullSurname_(request.last)) qfpFail_('details', 'Please enter your full last name, not just your last initial.');
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact);
   if (!first || first.length > 80 || !last || last.length > 80 || !contact || contact.length > 180 ||
       !['In', 'Out'].includes(request.direction) ||
@@ -116,9 +118,13 @@ function qfpPersonalAttendance_(request) {
   const matches = row => normalize(row[0]) === first && normalize(row[1]) === last &&
     (email ? normalize(row[2]) === contact : row.slice(3).some(number => phone(number) === phone(contact)));
   const directory = qfpRows_('Volunteers').slice(2).map(row => [row[0], row[1], row[4], row[3], row[2]]);
-  const person = directory.find(matches) ||
-    qfpRows_('Signups').slice(1).filter(row => String(row[7]).trim() !== 'Cancelled')
-      .map(row => [row[1], row[2], row[3], row[4]]).find(matches);
+  const sameName = row => normalize(row[0]) === first && normalize(row[1]) === last;
+  const masterMatches = directory.filter(sameName);
+  const candidates = (masterMatches.length ? masterMatches :
+    qfpRows_('Signups').slice(1).filter(row => normalize(row[7]) !== 'cancelled')
+      .map(row => [row[1], row[2], row[3], row[4]])).filter(matches);
+  const distinct = new Map(candidates.map(row => [JSON.stringify(row.map(normalize)), row]));
+  const person = distinct.size === 1 ? distinct.values().next().value : null;
   if (!person) {
     cache.put(attemptsKey, String(attempts + 1), 300);
     qfpFail_('details', 'We could not match those details. Check what you gave the pantry or ask your coordinator.');

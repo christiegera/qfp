@@ -227,7 +227,7 @@
       <p class="findhint">Use the name and contact information you gave the pantry.</p>
       <form id="personal-checkin-form" class="qfp-personal-form">
         <div class="field"><label for="personal-first">First name</label><input id="personal-first" name="first" autocomplete="given-name" required maxlength="80"></div>
-        <div class="field"><label for="personal-last">Last name</label><input id="personal-last" name="last" autocomplete="family-name" required maxlength="80"></div>
+        <div class="field"><label for="personal-last">Full last name</label><input id="personal-last" name="last" autocomplete="family-name" required maxlength="80"></div>
         <div class="field"><label for="personal-contact">Email address or phone number</label><input id="personal-contact" name="contact" autocapitalize="none" required maxlength="180"></div>
         <div class="mactions">
           <button type="button" class="btn ghost" id="personal-cancel">Cancel</button>
@@ -285,6 +285,12 @@
   form.addEventListener('submit', async function(event) {
     event.preventDefault();
     var fields = Object.fromEntries(new FormData(form));
+    function fullSurname(value){ return /^\p{L}[\p{L}\p{M} .’'-]*\p{L}\p{M}*$/u.test(String(value||'').trim().normalize('NFC')); }
+    if(!fullSurname(fields.last)){
+      status.textContent='Please enter your full last name, not just your last initial.';
+      document.getElementById('personal-last').focus();
+      return;
+    }
     var buttons = actions.concat(submit, cancel);
     buttons.forEach(function(button){ button.disabled = true; });
     status.textContent = 'Submitting…';
